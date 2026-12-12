@@ -95,6 +95,7 @@ data class SichuanView(
     val selectedTileIds: List<Int> = emptyList(),
     val meldToken: Long = 0,
     val meldChoices: Map<String, String> = emptyMap(),
+    val settlement: SichuanSettlement? = null,
     val choiceTiles: Map<String, Int> = emptyMap(),
 ) {
     val await: SichuanAwait get() = SichuanAwait.entries.find { it.name == awaiting } ?: SichuanAwait.NONE
@@ -138,3 +139,18 @@ data class SichuanGamePayload(
             PacketCodec.of(SichuanGamePayload::writeByteBuf, ::SichuanGamePayload)
     }
 }
+/** Only sent in the final private view, after all settlements are applied. */
+@Serializable
+data class SichuanSettlement(
+    val draw: Boolean,
+    val seats: List<SichuanResultSeat>,
+    val details: List<String>,
+) {
+    val ranked get() = seats.sortedByDescending { it.points }
+}
+
+@Serializable
+data class SichuanResultSeat(
+    val seat: Int, val name: String, val uuid: String, val botCode: Int?,
+    val points: Int, val status: String,
+)

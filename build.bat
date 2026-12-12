@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 REM ============================================================
 REM  MyMahjong —— 一键构建（Windows）
 REM
@@ -10,35 +11,23 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 REM ---- 1. 选一个 JDK 21 ----
-if defined JAVA_HOME (
-    if exist "%JAVA_HOME%\bin\javac.exe" (
-        echo [信息] 使用环境变量 JAVA_HOME: %JAVA_HOME%
-        goto :java_ok
-    )
-)
-
-set "CANDIDATES=%APPDATA%\.minecraft\runtime\java-runtime-delta;%USERPROFILE%\AppData\Roaming\.minecraft\runtime\java-runtime-delta;C:\Program Files\Java\jdk-21;C:\Program Files\Eclipse Adoptium\jdk-21"
-for %%p in ("%CANDIDATES:;=" "%") do (
+for %%p in ("%JAVA_HOME%" "%APPDATA%\.minecraft\runtime\java-runtime-delta" "C:\Program Files\Java\jdk-21" "C:\Program Files\Eclipse Adoptium\jdk-21") do (
     if exist "%%~p\bin\javac.exe" (
-        set "JAVA_HOME=%%~p"
-        echo [信息] 自动找到 JDK 21: %%~p
-        goto :java_ok
+        "%%~p\bin\javac.exe" -version 2>&1 | findstr /B /L /C:"javac 21." >nul
+        if not errorlevel 1 (
+            set "JAVA_HOME=%%~p"
+            goto :java_ok
+        )
     )
 )
-
-echo [错误] 找不到 JDK 21。Minecraft 1.20.6 的模组必须用 Java 21 构建。
-echo        请安装 JDK 21 后设置环境变量 JAVA_HOME，再重新运行本脚本。
-echo        下载地址: https://adoptium.net/temurin/releases/?version=21
+echo JDK 21 required. Please set JAVA_HOME to your JDK 21 directory.
 pause
 exit /b 1
 
 :java_ok
-REM ---- 2. 把 Gradle 缓存放在项目内，避免污染用户目录 ----
-set "GRADLE_USER_HOME=%~dp0.gradle"
-
-REM ---- 3. 用 Gradle Wrapper 构建 ----
-echo [信息] 使用 Gradle Wrapper 构建（首次会下载 Gradle 8.8 发行版）...
-call "%~dp0gradlew.bat" build
+REM Use Gradle's default user cache or an explicit GRADLE_USER_HOME.
+echo JAVA_HOME=%JAVA_HOME%
+call "%~dp0gradlew.bat" build %*
 if errorlevel 1 (
     echo.
     echo [失败] 构建出错，请看上面的日志。

@@ -98,15 +98,17 @@ class SeatEntity(
             entity: Entity,
             sitOffsetY: Double = 0.3,
             stopSitOffsetY: Double = 0.8,
-        ) {
+        ): Boolean {
             val seatEntity = SeatEntity(
                 world = world,
                 sourceBlock = pos,
                 sitOffsetY = sitOffsetY,
                 stopSitOffsetY = stopSitOffsetY
             )
-            world.spawnEntity(seatEntity)
-            entity.startRiding(seatEntity, false)
+            if (!world.spawnEntity(seatEntity)) return false
+            if (entity.startRiding(seatEntity, false)) return true
+            seatEntity.discard()
+            return false
         }
 
         /**

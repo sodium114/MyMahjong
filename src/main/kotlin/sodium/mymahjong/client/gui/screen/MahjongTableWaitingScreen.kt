@@ -1,15 +1,15 @@
 package sodium.mymahjong.client.gui.screen
 
 import net.minecraft.client.gui.DrawContext
-import net.minecraft.client.gui.PlayerSkinDrawer
-import net.minecraft.client.util.DefaultSkinHelper
-import java.util.UUID
 import net.minecraft.client.gui.widget.ButtonWidget
 import net.minecraft.text.Text
 import sodium.mymahjong.MOD_ID
 import sodium.mymahjong.blockentity.MahjongTableBlockEntity
 import sodium.mymahjong.client.gui.widget.WMahjongTile
 import sodium.mymahjong.game.GameMode
+import sodium.mymahjong.game.TableSeats
+import sodium.mymahjong.game.preferredSide
+import java.util.UUID
 import sodium.mymahjong.game.mahjong.riichi.model.MahjongTableBehavior
 import sodium.mymahjong.game.mahjong.riichi.model.MahjongTile
 import sodium.mymahjong.game.mahjong.riichi.model.Wind
@@ -74,12 +74,34 @@ class MahjongTableWaitingScreen(
         refresh()
     }
 
+    private var preview: TableSeats? = null
+    private var seatError: Text? = null
+    private var errorTicks = 0
+
+    fun showSeatError(message: String) {
+        seatError = Text.literal(message)
+        errorTicks = 100
+    }
+
+    private fun previewSeats(): TableSeats? {
+        val world = client?.world ?: return null
+        return TableSeats.plan(players.mapIndexed { i, uuid ->
+            if (uuid.isEmpty() || mahjongTable.bots[i]) null else {
+                val id = runCatching { UUID.fromString(uuid) }.getOrNull() ?: return null
+                val player = world.getPlayerByUuid(id) ?: return null
+                mahjongTable.pos.preferredSide(player)
+            }
+        })
+    }
+
     override fun tick() {
+        if (errorTicks > 0 && --errorTicks == 0) seatError = null
         if (mahjongTable.playing) close() else refresh()
     }
 
     fun refresh() {
         if (!::joinLeave.isInitialized) return
+        preview = previewSeats()
         joinLeave.message = buttonText(if (mySeat >= 0) "leave" else "join")
         joinLeave.active = !mahjongTable.playing && (mySeat >= 0 || !full)
         ready.visible = mySeat > 0
@@ -103,19 +125,19 @@ class MahjongTableWaitingScreen(
         }
     }
 
-    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         MahjongTableUi.panel(context, left, top, panelWidth, panelHeight)
         tile.paint(context, left + 11, top + 9, mouseX, mouseY)
         val summary = Text.translatable("$MOD_ID.gui.table.room_summary", mahjongTable.mode.toText(),
             players.count { it.isNotEmpty() })
         MahjongTableUi.text(context, textRenderer, title, left + 34, top + 10, panelWidth - 44, MahjongTableUi.GOLD)
-        MahjongTableUi.text(context, textRenderer, summary, left + 34, top + 23, panelWidth - 44, MahjongTableUi.MUTED)
+        MahjongTableUi.text(context, textRenderer, seatError ?: summary, left + 34, top + 23, panelWidth - 44,
+            if (seatError == null) MahjongTableUi.MUTED else MahjongTableUi.RED)
         for (seat in players.indices) drawSeat(context, seat)
         if (!host) {
             val status = Text.translatable("$MOD_ID.gui.table.${if (allReady) "waiting_start" else "waiting_ready"}")
             MahjongTableUi.text(context, textRenderer, status, railX + 3, rowTop(0) + 7, railWidth - 6, MahjongTableUi.MUTED)
         }
-        super.render(context, mouseX, mouseY, delta)
     }
 
     private fun drawSeat(context: DrawContext, seat: Int) {
@@ -127,15 +149,12 @@ class MahjongTableWaitingScreen(
         val nameWidth = seatWidth - 34 - avatarWidth - if (canKick) 44 else 0
         context.fill(x, y, x + seatWidth, y + rowHeight - 3, MahjongTableUi.CARD)
         if (seat == mySeat) context.fill(x, y, x + 2, y + rowHeight - 3, MahjongTableUi.JADE)
-        val wind = Wind.entries[seat].toText()
+        val index = preview?.order?.indexOf(seat)
+        val wind = if (occupied && index != null) Wind.entries[index].toText() else Text.literal("–")
         MahjongTableUi.text(context, textRenderer, wind, x + 7, y + (rowHeight - 11) / 2, 18, MahjongTableUi.GOLD)
 
         if (avatarWidth > 0) {
-            val uuid = runCatching { UUID.fromString(players[seat]) }.getOrNull()
-            if (uuid != null) {
-                val skin = client?.networkHandler?.getPlayerListEntry(uuid)?.skinTextures ?: DefaultSkinHelper.getSkinTextures(uuid)
-                PlayerSkinDrawer.draw(context, skin.texture(), x + 27, y + (rowHeight - 19) / 2, 16, true, false)
-            }
+            face(context, players[seat], null, x + 27, y + (rowHeight - 19) / 2)
         }
         val name = when {
             !occupied -> Text.translatable("$MOD_ID.game.empty")

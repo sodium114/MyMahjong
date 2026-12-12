@@ -363,5 +363,11 @@
   "mymahjong.gui.sichuan_play.waiting_others": "対局中、待機中…",
   "mymahjong.gui.sichuan_play.confirm_exchange": "交換を確定",
   "mymahjong.gui.sichuan_play.tsumo": "ツモ和了",
-  "mymahjong.gui.sichuan_play.pass": "パス"
+  "mymahjong.gui.sichuan_play.pass": "パス",
+  "mymahjong.gui.table.ranking": "順位",
+  "mymahjong.gui.table.details": "収支明細",
+  "mymahjong.gui.table.net": "収支",
+  "mymahjong.gui.table.change": "増減",
+  "mymahjong.gui.table.general": "一般",
+  "mymahjong.gui.table.reset": "リセット"
 }

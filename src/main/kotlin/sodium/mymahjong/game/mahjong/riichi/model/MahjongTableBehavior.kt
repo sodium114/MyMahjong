@@ -11,7 +11,7 @@ enum class MahjongTableBehavior {
     LEAVE,
     READY,
     NOT_READY,
-    START,
+    START, // s2c: 入座失败时返回原因
     KICK,
     ADD_BOT,
     CHANGE_RULE,

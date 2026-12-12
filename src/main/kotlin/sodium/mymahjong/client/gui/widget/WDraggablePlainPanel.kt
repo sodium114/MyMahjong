@@ -6,6 +6,7 @@ import io.github.cottonmc.cotton.gui.widget.data.InputResult
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
 import net.minecraft.client.gui.DrawContext
+import sodium.mymahjong.client.gui.screen.MahjongTableUi
 
 /**
  *
@@ -28,6 +29,7 @@ class WDraggablePlainPanel(
     @Environment(EnvType.CLIENT)
     override fun paint(context: DrawContext, x: Int, y: Int, mouseX: Int, mouseY: Int) {
         super.paint(context, x, y, mouseX, mouseY)
+        context.drawBorder(x, y, width, height, if (isDragging) MahjongTableUi.GOLD else MahjongTableUi.JADE)
         if (isDragging) {
             var deltaX = mouseX - anchorX
             var deltaY = mouseY - anchorY

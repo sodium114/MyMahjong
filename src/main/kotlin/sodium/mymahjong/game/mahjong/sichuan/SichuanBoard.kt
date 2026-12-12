@@ -13,7 +13,7 @@ import net.minecraft.util.math.Vec3d
  * 規則的真相在 [SichuanGameState]（純邏輯），這個類別只把狀態反映到世界：
  * 牌牆砌在哪、誰的手牌擺哪一排、棄牌堆怎麼長。
  *
- * 座位與牌的擺放沿用立直那套幾何（[SichuanMahjongGame] 的座位 0=東 +x、1=北 -z、2=西 -x、3=南 +z），
+ * 逻辑座位通过 physicalSide 映射到桌边（0=东、1=北、2=西、3=南），
  * 這樣同一個麻將桌、同一批凳子都對得上。
  * */
 class SichuanBoard(val game: SichuanMahjongGame) {
@@ -168,13 +168,13 @@ class SichuanBoard(val game: SichuanMahjongGame) {
         val startingPos = (n * w + (n - 1) * pad) / 2.0
         list.forEachIndexed { index, tile ->
             val stackOffset = index * (w + pad) + if (tile == lastTile) pad * 15.0 else 0.0
-            val pos = when (seat) {
+            val pos = when (game.physicalSide(seat)) {
                 0 -> center.add(directionOffset, 0.0, startingPos - stackOffset)
                 3 -> center.add(-startingPos + stackOffset, 0.0, directionOffset)
                 2 -> center.add(-directionOffset, 0.0, -startingPos + stackOffset)
                 else -> center.add(startingPos - stackOffset, 0.0, -directionOffset)
             }
-            tile.refreshPositionAndAngles(pos.x, pos.y, pos.z, seatTileYaw(seat), 0f)
+            tile.refreshPositionAndAngles(pos.x, pos.y, pos.z, seatTileYaw(game.physicalSide(seat)), 0f)
             tile.ownerUUID = game.seat[seat].uuid
             tile.facing = TileFacing.HORIZONTAL
             tile.inGameTilePosition = TilePosition.HAND
@@ -206,7 +206,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
 
         // 以牌桌邊緣為底，各行往外的偏移
         val lineStep = (h + pad).toDouble()
-        val lineOffset = when (seat) {
+        val lineOffset = when (game.physicalSide(seat)) {
             0 -> Vec3d(lineStep, 0.0, 0.0)
             3 -> Vec3d(0.0, 0.0, lineStep)
             2 -> Vec3d(-lineStep, 0.0, 0.0)
@@ -214,7 +214,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
         }
         // 同一行內往右手方向的偏移
         val tileStep = w.toDouble()
-        val tileOffset = when (seat) {
+        val tileOffset = when (game.physicalSide(seat)) {
             0 -> Vec3d(0.0, 0.0, -tileStep)
             3 -> Vec3d(tileStep, 0.0, 0.0)
             2 -> Vec3d(0.0, 0.0, tileStep)
@@ -224,7 +224,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
         val halfRowWidth = 6 * w / 2.0
         val distanceFromCenter = halfRowWidth + h * 0.75
         val firstTileOffset = halfRowWidth - w / 2.0
-        val start = when (seat) {
+        val start = when (game.physicalSide(seat)) {
             0 -> center.add(distanceFromCenter, 0.0, firstTileOffset)
             1 -> center.add(firstTileOffset, 0.0, -distanceFromCenter)
             2 -> center.add(-distanceFromCenter, 0.0, -firstTileOffset)
@@ -236,7 +236,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
             var pos = start
             repeat(line) { pos = pos.add(lineOffset) }
             if (col > 0) repeat(col) { pos = pos.add(tileOffset) }
-            tile.refreshPositionAndAngles(pos.x, pos.y, pos.z, seatDiscardYaw(seat), 0f)
+            tile.refreshPositionAndAngles(pos.x, pos.y, pos.z, seatDiscardYaw(game.physicalSide(seat)), 0f)
             tile.facing = TileFacing.UP
             tile.inGameTilePosition = TilePosition.OTHER
         }
@@ -266,7 +266,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
             group.tiles.forEachIndexed { index, tile ->
                 val along = 1.22 - (groupIndex * 4 + index) * width
                 val outward = 1.20
-                val at = when (seat) {
+                val at = when (game.physicalSide(seat)) {
                     0 -> center.add(outward, 0.0, -along)
                     1 -> center.add(-along, 0.0, -outward)
                     2 -> center.add(-outward, 0.0, along)
@@ -276,7 +276,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
                 tile.ownerUUID = ""
                 tile.inGameTilePosition = if (covered) TilePosition.WALL else TilePosition.OTHER
                 tile.facing = if (covered) TileFacing.DOWN else TileFacing.UP
-                tile.refreshPositionAndAngles(at.x, at.y, at.z, seatTileYaw(seat), 0f)
+                tile.refreshPositionAndAngles(at.x, at.y, at.z, seatTileYaw(game.physicalSide(seat)), 0f)
             }
         }
     }

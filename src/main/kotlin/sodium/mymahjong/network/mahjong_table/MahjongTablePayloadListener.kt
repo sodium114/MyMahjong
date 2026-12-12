@@ -55,6 +55,10 @@ object MahjongTablePayloadListener : CustomPayloadListener<MahjongTablePayload> 
         val world = client.world ?: return
 
         when (behavior) {
+            MahjongTableBehavior.START -> client.execute {
+                val screen = client.currentScreen as? MahjongTableWaitingScreen ?: return@execute
+                if (client.world === world && screen.mahjongTable.pos == pos) screen.showSeatError(extraData)
+            }
             //加入 GUI 參考自 https://github.com/CottonMC/LibGui/wiki/Getting-Started-with-GUIs
             MahjongTableBehavior.OPEN_JOIN_GUI -> {  //開啟第一級頁面（只有加入遊戲）
                 val mahjongTableBlockEntity =
@@ -299,8 +303,9 @@ object MahjongTablePayloadListener : CustomPayloadListener<MahjongTablePayload> 
                     this.playerEntityNames[i] = it.players.getOrNull(i)?.entity?.name?.string ?: ""
                     this.bots[i] = it.players.getOrNull(i) is MahjongBot
                     this.ready[i] = it.players.getOrNull(i)?.ready ?: false
-                    this.seat[i] = it.seat.getOrNull(i)?.uuid ?: ""
-                    this.points[i] = it.seat.getOrNull(i)?.points ?: 0
+                    val seated = it.seat.getOrNull(it.logicalSeat(i))
+                    this.seat[i] = seated?.uuid ?: ""
+                    this.points[i] = seated?.points ?: 0
                 }
                 this.rule = it.rule
                 this.playing = it.status == GameStatus.PLAYING

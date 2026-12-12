@@ -19,6 +19,10 @@ import net.minecraft.text.Text
 
 @Environment(EnvType.CLIENT)
 class HudPositionEditorScreen(hud: MyMahjongHud) : CottonClientScreen(HudPositionEditorGui(hud)) {
+    override fun renderBackground(context: net.minecraft.client.gui.DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+        context.fill(0, 0, width, height, 0x44000000)
+    }
+
     override fun init() {
         super.init()
         (description as HudPositionEditorGui).reposition(width, height)
@@ -79,7 +83,7 @@ class HudPositionEditorGui(
         this.y = y / window.scaledHeight.toDouble()
     }
 
-    private fun createCenteredTextWidget(text: Text, color: Int = Color.WHITE.toRgb()): WText =
+    private fun createCenteredTextWidget(text: Text, color: Int = MahjongTableUi.TEXT): WText =
         WText(text, color).apply {
             verticalAlignment = VerticalAlignment.CENTER
             horizontalAlignment = HorizontalAlignment.CENTER

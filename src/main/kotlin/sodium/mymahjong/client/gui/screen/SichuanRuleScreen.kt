@@ -109,7 +109,7 @@ class SichuanRuleScreen(
         if (mahjongTable.playing) client?.setScreen(null)
     }
 
-    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         MahjongTableUi.panel(context, left, top, panelWidth, panelHeight)
         MahjongTableUi.text(context, textRenderer, title, left + 12, top + 11, panelWidth - 24, MahjongTableUi.GOLD)
         pages[page].forEachIndexed { index, row ->
@@ -131,7 +131,6 @@ class SichuanRuleScreen(
             MahjongTableUi.text(context, textRenderer, text("not_ready"), left + 14, rowTop(3) + 4,
                 panelWidth - 28, MahjongTableUi.MUTED)
         }
-        super.render(context, mouseX, mouseY, delta)
     }
 
     private fun rowTop(index: Int) = top + 48 + index * rowHeight

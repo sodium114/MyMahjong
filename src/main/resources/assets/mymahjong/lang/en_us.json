@@ -363,5 +363,11 @@
   "mymahjong.gui.sichuan_play.waiting_others": "Round in progress, waiting...",
   "mymahjong.gui.sichuan_play.confirm_exchange": "Confirm swap",
   "mymahjong.gui.sichuan_play.tsumo": "Win (self-draw)",
-  "mymahjong.gui.sichuan_play.pass": "Pass"
+  "mymahjong.gui.sichuan_play.pass": "Pass",
+  "mymahjong.gui.table.ranking": "Ranking",
+  "mymahjong.gui.table.details": "Details",
+  "mymahjong.gui.table.net": "Net score",
+  "mymahjong.gui.table.change": "Change",
+  "mymahjong.gui.table.general": "General",
+  "mymahjong.gui.table.reset": "Reset"
 }

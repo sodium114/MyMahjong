@@ -363,5 +363,11 @@
   "mymahjong.gui.sichuan_play.waiting_others": "本局進行中，等待其他人…",
   "mymahjong.gui.sichuan_play.confirm_exchange": "確認換牌",
   "mymahjong.gui.sichuan_play.tsumo": "自摸和牌",
-  "mymahjong.gui.sichuan_play.pass": "過"
+  "mymahjong.gui.sichuan_play.pass": "過",
+  "mymahjong.gui.table.ranking": "排名",
+  "mymahjong.gui.table.details": "收支明細",
+  "mymahjong.gui.table.net": "本局淨分",
+  "mymahjong.gui.table.change": "變動",
+  "mymahjong.gui.table.general": "一般",
+  "mymahjong.gui.table.reset": "重設"
 }

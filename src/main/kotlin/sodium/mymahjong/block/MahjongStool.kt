@@ -46,8 +46,7 @@ class MahjongStool(settings: Settings) : Block(settings) {
         hit: BlockHitResult,
     ): ActionResult =
         if (!world.isClient && SeatEntity.canSpawnAt(world = world as ServerWorld, pos = pos)) {
-            SeatEntity.spawnAt(world = world, pos = pos, entity = player, sitOffsetY = SIT_OFFSET_Y)
-            ActionResult.SUCCESS
+            if (SeatEntity.spawnAt(world, pos, player, SIT_OFFSET_Y)) ActionResult.SUCCESS else ActionResult.PASS
         } else {
             ActionResult.PASS
         }

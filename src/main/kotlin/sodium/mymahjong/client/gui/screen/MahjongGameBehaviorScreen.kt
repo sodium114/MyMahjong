@@ -9,10 +9,10 @@ import sodium.mymahjong.game.mahjong.riichi.model.MahjongTile
 import sodium.mymahjong.network.mahjong_game.MahjongGamePayload
 import sodium.mymahjong.network.sendPayloadToServer
 import sodium.mymahjong.scheduler.client.ClientCountdownTimeHandler
-import io.github.cottonmc.cotton.gui.client.CottonClientScreen
-import io.github.cottonmc.cotton.gui.client.LightweightGuiDescription
+import net.minecraft.client.gui.DrawContext
+import net.minecraft.client.gui.tooltip.Tooltip
+import sodium.mymahjong.client.gui.screen.MahjongTableUi as UI
 import io.github.cottonmc.cotton.gui.widget.WPlainPanel
-import io.github.cottonmc.cotton.gui.widget.data.Color
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import net.fabricmc.api.EnvType
@@ -23,36 +23,17 @@ import org.mahjong4j.tile.Tile
 
 @Environment(EnvType.CLIENT)
 class MahjongGameBehaviorScreen(
-    behavior: MahjongGameBehavior,
-    hands: List<MahjongTile>,
-    target: ClaimTarget,
-    data: String,
-) : CottonClientScreen(MahjongGameBehaviorGui(behavior, hands, target, data)) {
-    override fun shouldPause(): Boolean = false
-}
-
-@Environment(EnvType.CLIENT)
-class MahjongGameBehaviorGui(
     private val behavior: MahjongGameBehavior,
     private val hands: List<MahjongTile>,
     private val target: ClaimTarget,
     private val data: String,
-) : LightweightGuiDescription() {
+) : MahjongTableScreen(Text.translatable("$MOD_ID.game.mode.riichi")) {
 
     //渲染時間用
     private val basicTime: Int
         get() = ClientCountdownTimeHandler.basicAndExtraTime.first ?: 0
     private val extraTime: Int
         get() = ClientCountdownTimeHandler.basicAndExtraTime.second ?: 0
-    private val basicTimeText: String
-        get() = if (basicTime > 0) "§a$basicTime" else ""
-    private val plusTimeText: String
-        get() = if (basicTime > 0 && extraTime > 0) "§e + " else ""
-    private val extraTimeText: String
-        get() = if (extraTime > 0) "§c$extraTime" else ""
-    private val timeText: Text
-        get() = Text.of("$basicTimeText$plusTimeText$extraTimeText")
-
     //渲染麻將牌用
     private val alreadyDrewTile = when (behavior) { //在發送這行為過來時是否有拿牌, 目前只有下面 3 個情況有拿牌
         MahjongGameBehavior.TSUMO,
@@ -61,8 +42,6 @@ class MahjongGameBehaviorGui(
         -> true
         else -> false
     }
-    private val handsWidth =
-        TILE_WIDTH * hands.size + TILE_GAP * (hands.size - 1) + if (alreadyDrewTile) TAKEN_TILE_GAP else 0
     private var claimingTile: MahjongTile? = null
 
     /**
@@ -214,6 +193,7 @@ class MahjongGameBehaviorGui(
         behaviorItemLists.forEach {
             val tiles = it.tiles.toMutableList()
             when (it.behavior) {
+                MahjongGameBehavior.KYUUSHU_KYUUHAI -> tiles.forEach { tile -> this += tile.mahjong4jTile }
                 MahjongGameBehavior.ANKAN,
                 MahjongGameBehavior.KAKAN,
                 MahjongGameBehavior.MINKAN,
@@ -229,105 +209,66 @@ class MahjongGameBehaviorGui(
         }
     }
 
-    init {
-        rootPlainPanel(width = ROOT_WIDTH, height = ROOT_HEIGHT) {
-            label(x = BORDER_MARGIN, y = BORDER_MARGIN,
-                text = Text.translatable("$MOD_ID.game.mode.riichi").formatted(Formatting.BOLD))
-            dynamicLabel(x = BORDER_MARGIN, y = BORDER_MARGIN + HINT_HEIGHT + 2, text = { timeText.string })
-            button(
-                x = ROOT_WIDTH - BUTTON_WIDTH - BORDER_MARGIN,
-                y = BORDER_MARGIN,
-                width = BUTTON_WIDTH,
-                height = BUTTON_HEIGHT,
-                label = Text.translatable("$MOD_ID.game.behavior.skip"),
-                onClick = {
-                    sendPayloadToServer(
-                        payload = MahjongGamePayload(behavior = MahjongGameBehavior.SKIP)
-                    )
-                }
-            )
-            claimingTileWidget()
-            val handsWidgetHeight = TILE_HEIGHT + TILE_GAP + HINT_HEIGHT
-            val handsWidget = handsWidget(
-                x = 0,
-                y = ROOT_HEIGHT - handsWidgetHeight - BORDER_MARGIN,
-                width = ROOT_WIDTH,
-                height = handsWidgetHeight
-            )
-            val optionsTop = HINT_HEIGHT * 2 + TILE_GAP * 2 + TILE_HEIGHT + TILE_GAP * 6
-            optionsWidget(x = 0, y = optionsTop, width = ROOT_WIDTH, height = handsWidget.y - optionsTop)
+    private val w get() = minOf(width - 16, 390)
+    private val h get() = minOf(height - 12, 186)
+    private val x get() = (width - w) / 2
+    private val y get() = (height - h) / 2
+    private val columns get() = ((w - 20) / 85).coerceAtLeast(1)
+    private var page = 0
+    private val visibleCount get() = minOf(columns, behaviorItemLists.size - page * columns)
+    private val previews = mutableListOf<OptionItem>()
+
+    override fun init() {
+        page = page.coerceAtMost(behaviorItemLists.lastIndex.coerceAtLeast(0) / columns)
+        tableButton(Text.translatable("$MOD_ID.game.behavior.skip"), x + w - 75, y + 9, 65, 19) {
+            sendPayloadToServer(payload = MahjongGamePayload(behavior = MahjongGameBehavior.SKIP))
+        }
+        if (behaviorItemLists.size > columns) {
+            tableButton(Text.literal("<"), x + w - 125, y + 9, 20, 19) { page--; rebuild() }.active = page > 0
+            tableButton(Text.literal(">"), x + w - 101, y + 9, 20, 19) { page++; rebuild() }.active =
+                (page + 1) * columns < behaviorItemLists.size
+        }
+        previews.clear()
+        behaviorItemLists.drop(page * columns).take(columns).forEachIndexed { i, item ->
+            val preview = OptionItem(item, data)
+            previews += preview
+            val center = center(i)
+            val button = tableButton(preview.caption, center - 38, y + h - 71, 76, 19, true) { preview.choose() }
+            if (preview.hints.isNotEmpty()) button.tooltip = Tooltip.of(Text.literal(preview.hints.joinToString("\n") { it.string }))
         }
     }
 
-    private fun WPlainPanel.claimingTileWidget(): WMahjongTile? {
-        claimingTile?.let { //正中間上方被鳴的牌
-            val mtX = (ROOT_WIDTH - TILE_WIDTH) / 2
-            val tileWidget =
-                mahjongTile(
-                    x = mtX,
-                    y = HINT_HEIGHT + TILE_GAP + BORDER_MARGIN,
-                    width = TILE_WIDTH,
-                    height = TILE_HEIGHT,
-                    mahjongTile = it
-                )
-            val target = if (behavior == MahjongGameBehavior.KAKAN) ClaimTarget.SELF else target
-            val hWidth = if (target == ClaimTarget.LEFT || target == ClaimTarget.RIGHT) HINT_HEIGHT else TILE_WIDTH
-            val hHeight =
-                if (target == ClaimTarget.LEFT || target == ClaimTarget.RIGHT) TILE_HEIGHT else HINT_HEIGHT
-            colorBlock(
-                x = when (target) {
-                    ClaimTarget.LEFT -> tileWidget.x - TILE_GAP - hWidth
-                    ClaimTarget.RIGHT -> tileWidget.x + TILE_WIDTH + TILE_GAP
-                    else -> tileWidget.x
-                },
-                y = when (target) {
-                    ClaimTarget.ACROSS -> tileWidget.y - TILE_GAP - hHeight
-                    ClaimTarget.SELF -> tileWidget.y + tileWidget.height + TILE_GAP
-                    else -> tileWidget.y
-                },
-                width = hWidth,
-                height = hHeight,
-                color = Color.GREEN
-            )
-            return tileWidget
-        } ?: return null
+    private fun center(index: Int) = x + 10 + (2 * index + 1) * (w - 20) / (2 * visibleCount.coerceAtLeast(1))
+
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
+        UI.panel(context, x, y, w, h)
+        label(context, title.string, x + 11, y + 11, w / 2 - 35, UI.GOLD)
+        label(context, "$basicTime + $extraTime", x + 11, y + 26, 90, if (basicTime == 0) UI.RED else UI.JADE)
+        claimingTile?.let {
+            val cx = x + w / 2 - 9
+            tile(context, it, cx, y + 11, 18)
+            when (target) {
+                ClaimTarget.LEFT -> context.fill(cx - 5, y + 11, cx - 2, y + 35, UI.GOLD)
+                ClaimTarget.RIGHT -> context.fill(cx + 20, y + 11, cx + 23, y + 35, UI.GOLD)
+                ClaimTarget.ACROSS -> context.fill(cx, y + 6, cx + 18, y + 9, UI.GOLD)
+                else -> context.fill(cx, y + 37, cx + 18, y + 40, UI.GOLD)
+            }
+        }
+        previews.forEachIndexed { i, preview ->
+            val cx = center(i)
+            context.fill(cx - 40, y + 43, cx + 40, y + h - 74, UI.CARD)
+            preview.paint(context, cx - OptionItem.WIDTH / 2, y + h - 74 - OptionItem.HEIGHT, 0, 0)
+        }
+        val step = minOf(23, (w - 26) / hands.size.coerceAtLeast(1))
+        var tx = x + (w - step * hands.size - if (alreadyDrewTile) 5 else 0) / 2
+        hands.forEachIndexed { i, t ->
+            if (alreadyDrewTile && i == hands.lastIndex) tx += 5
+            tile(context, t, tx, y + h - 43, step - 1)
+            if (t.mahjong4jTile in handsHintTiles) context.fill(tx, y + h - 11, tx + step - 1, y + h - 9, UI.JADE)
+            tx += step
+        }
     }
 
-    private fun WPlainPanel.handsWidget(x: Int, y: Int, width: Int, height: Int) =
-        plainPanel(x, y, width, height) {
-            hands.forEachIndexed { index, tile ->
-                val tileX = ((width - handsWidth) / 2
-                        + (TILE_WIDTH + TILE_GAP) * index
-                        + if (alreadyDrewTile && index == hands.lastIndex) TAKEN_TILE_GAP else 0)
-                if (tile.mahjong4jTile in handsHintTiles) {
-                    colorBlock(
-                        x = tileX,
-                        y = TILE_HEIGHT + TILE_GAP,
-                        width = TILE_WIDTH,
-                        height = HINT_HEIGHT,
-                        color = Color.RED_DYE
-                    )
-                }
-                mahjongTile(x = tileX, y = 0, width = TILE_WIDTH, height = TILE_HEIGHT, mahjongTile = tile)
-            }
-        }
-
-
-    private fun WPlainPanel.optionsWidget(x: Int, y: Int, width: Int, height: Int) =
-        scrollPanel(x, y, width, height) { //算出第一個 x 的偏移, 讓選項置中
-            val totalWidth = behaviorItemLists.size * OptionItem.WIDTH + (behaviorItemLists.size - 1) * OPTION_GAP
-            val offsetX = (width - totalWidth) / 2
-            val x0 = if (offsetX > 0) offsetX else 0
-            behaviorItemLists.forEachIndexed { index, tilesForOption ->
-                val option = OptionItem(tilesForOption, hands, data)
-                val optionX = x0 + (OptionItem.WIDTH + OPTION_GAP) * index
-                this.add(option, optionX, 0, OptionItem.WIDTH, OptionItem.HEIGHT)
-            }
-        }
-
-    /**
-     * 對應 [behavior] 的牌, 透過 [behaviorItemLists] 處理
-     * */
     data class BehaviorItem(
         val behavior: MahjongGameBehavior,
         val target: ClaimTarget,
@@ -336,21 +277,23 @@ class MahjongGameBehaviorGui(
 
     /**
      * @param behaviorItem 請參考 [BehaviorItem] and [behaviorItemLists]
-     * @param data 就是 [MahjongGameBehaviorGui.data], 單純在立直的時候產生 tooltip 用
+     * @param data 就是 [MahjongGameBehaviorScreen.data], 單純在立直的時候產生 tooltip 用
      * */
     class OptionItem(
         behaviorItem: BehaviorItem,
-        hands: List<MahjongTile>,
         data: String,
     ) : WPlainPanel() {
         private val behavior = behaviorItem.behavior
         private val target = behaviorItem.target
         private val tiles = behaviorItem.tiles
 
+        val hints: Array<Text>
+        val caption: Text
+
         init {
             setSize(WIDTH, HEIGHT)
             initTiles()
-            val tooltip: Array<Text> = when (behavior) {
+            hints = when (behavior) {
                 MahjongGameBehavior.RIICHI ->
                     buildList<Text> {
                         this += Text.translatable("$MOD_ID.game.machi").formatted(Formatting.RED)
@@ -367,62 +310,62 @@ class MahjongGameBehaviorGui(
                     arrayOf(behavior.toText().formatted(Formatting.RED).formatted(Formatting.BOLD))
                 else -> arrayOf() //目前剩下的暫時都沒有 tooltip
             }
-            tooltipButton(
-                x = BUTTON_X,
-                y = BUTTON_Y,
-                width = BUTTON_WIDTH,
-                tooltip = tooltip,
-                label = when (behavior) {
+            caption = when (behavior) {
                     MahjongGameBehavior.MINKAN,
                     MahjongGameBehavior.ANKAN,
                     MahjongGameBehavior.KAKAN,
                     -> MahjongGameBehavior.KAN.toText()
                     MahjongGameBehavior.KYUUSHU_KYUUHAI -> MahjongGameBehavior.EXHAUSTIVE_DRAW.toText()
                     else -> behavior.toText()
-                },
-                onClick = { //這裡 onClick 之後並不會馬上關閉 GUI, 會等到 [ClientCountdownTimeHandler] 收到清除時間的數據後, 會自己關
-                    when (behavior) {
-                        MahjongGameBehavior.CHII -> {
-                            val pair = tiles[0] to tiles[1]
-                            sendPayloadToServer(
-                                payload = MahjongGamePayload(
-                                    behavior = behavior,
-                                    extraData = Json.encodeToString(pair)
-                                )
-                            )
-                        }
-                        MahjongGameBehavior.KAKAN, MahjongGameBehavior.ANKAN -> {
-                            sendPayloadToServer(
-                                payload = MahjongGamePayload(
-                                    behavior = MahjongGameBehavior.ANKAN_OR_KAKAN,
-                                    extraData = Json.encodeToString(tiles.last())
-                                )
-                            )
-                        }
-                        MahjongGameBehavior.PON, MahjongGameBehavior.MINKAN,
-                        MahjongGameBehavior.TSUMO, MahjongGameBehavior.RON,
-                        MahjongGameBehavior.KYUUSHU_KYUUHAI,
-                        -> {
-                            sendPayloadToServer(
-                                payload = MahjongGamePayload(behavior = behavior)
-                            )
-                        }
-                        MahjongGameBehavior.RIICHI -> {
-                            sendPayloadToServer(
-                                payload = MahjongGamePayload(
-                                    behavior = MahjongGameBehavior.RIICHI,
-                                    extraData = Json.encodeToString(tiles.first())
-                                )
-                            )
-                        }
-                        else -> {
-                        }
-                    }
                 }
-            )
+        }
+
+        fun choose() {
+            when (behavior) {
+                MahjongGameBehavior.CHII -> {
+                    val pair = tiles[0] to tiles[1]
+                    sendPayloadToServer(
+                        payload = MahjongGamePayload(
+                            behavior = behavior,
+                            extraData = Json.encodeToString(pair)
+                        )
+                    )
+                }
+                MahjongGameBehavior.KAKAN, MahjongGameBehavior.ANKAN -> {
+                    sendPayloadToServer(
+                        payload = MahjongGamePayload(
+                            behavior = MahjongGameBehavior.ANKAN_OR_KAKAN,
+                            extraData = Json.encodeToString(tiles.last())
+                        )
+                    )
+                }
+                MahjongGameBehavior.PON, MahjongGameBehavior.MINKAN,
+                MahjongGameBehavior.TSUMO, MahjongGameBehavior.RON,
+                MahjongGameBehavior.KYUUSHU_KYUUHAI,
+                -> {
+                    sendPayloadToServer(
+                        payload = MahjongGamePayload(behavior = behavior)
+                    )
+                }
+                MahjongGameBehavior.RIICHI -> {
+                    sendPayloadToServer(
+                        payload = MahjongGamePayload(
+                            behavior = MahjongGameBehavior.RIICHI,
+                            extraData = Json.encodeToString(tiles.first())
+                        )
+                    )
+                }
+                else -> {
+                }
+            }
         }
 
         private fun initTiles() {
+            if (behavior == MahjongGameBehavior.KYUUSHU_KYUUHAI) {
+                val step = WIDTH / tiles.size.coerceAtLeast(1)
+                tiles.forEachIndexed { i, t -> mahjongTile(i * step, 12, step, step * 4 / 3, t) }
+                return
+            }
             if (target == ClaimTarget.SELF || behavior == MahjongGameBehavior.RON) { //一定垂直擺放的牌->鳴牌對象是自己, 或者榮和
                 val totalWidth = tiles.size * TILE_WIDTH + (tiles.size - 1) * TILE_GAP
                 val x0 = (WIDTH - totalWidth) / 2 //計算這個值是為了讓牌能置中
@@ -498,26 +441,14 @@ class MahjongGameBehaviorGui(
             private const val KAKAN_TILE_Y = 0
             private const val HORIZONTAL_TILE_Y = KAKAN_TILE_Y + TILE_WIDTH + TILE_GAP
             private const val NORMAL_TILE_Y = HORIZONTAL_TILE_Y + TILE_WIDTH - TILE_HEIGHT
-            const val WIDTH = TILE_WIDTH * 4 + TILE_GAP * 3 //寬度是使用 4 張直立牌的寬度
-            const val HEIGHT = TILE_WIDTH * 2 + TILE_GAP * 2 + BUTTON_HEIGHT // 2 張橫擺的牌 + 按紐的高度
-            private const val BUTTON_X = (WIDTH - BUTTON_WIDTH) / 2
-            private const val BUTTON_Y = NORMAL_TILE_Y + TILE_HEIGHT + TILE_GAP
+            const val WIDTH = TILE_WIDTH * 3 + TILE_HEIGHT + TILE_GAP * 3
+            const val HEIGHT = TILE_WIDTH * 2 + TILE_GAP
         }
     }
 
     companion object {
-        //背景圖片的大小
-        private const val ROOT_WIDTH = 400
-        private const val ROOT_HEIGHT = 200
-        private const val BUTTON_WIDTH = 80
-        private const val BUTTON_HEIGHT = 20
-        private const val TILE_SCALE = 0.5f //這個值要觀察一下
-        private const val TILE_WIDTH = (48 * TILE_SCALE).toInt()
-        private const val TILE_HEIGHT = (64 * TILE_SCALE).toInt()
-        private const val TILE_GAP = TILE_WIDTH / 12
-        private const val TAKEN_TILE_GAP = TILE_GAP * 3
-        private const val OPTION_GAP = TILE_GAP * 12
-        private const val HINT_HEIGHT = TILE_GAP * 2
-        private const val BORDER_MARGIN = 8
+        private const val TILE_WIDTH = 17
+        private const val TILE_HEIGHT = 22
+        private const val TILE_GAP = 1
     }
 }

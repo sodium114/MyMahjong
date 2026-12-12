@@ -10,6 +10,7 @@ import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
 import sodium.mymahjong.MyMahjongClient
 import sodium.mymahjong.client.gui.screen.SichuanMeldScreen
+import sodium.mymahjong.client.gui.screen.ScoreSettlementScreen
 import net.minecraft.network.RegistryByteBuf
 import net.minecraft.network.codec.PacketCodec
 import net.minecraft.network.packet.CustomPayload
@@ -35,6 +36,10 @@ object SichuanGamePayloadListener : CustomPayloadListener<SichuanGamePayload> {
         client.execute {
             if (client.world !== world) return@execute
             MyMahjongClient.updateSichuanCountdown(world, view)
+            view.settlement?.let { result ->
+                client.setScreen(ScoreSettlementScreen(result))
+                return@execute
+            }
             val current = client.currentScreen as? SichuanMeldScreen
             if ((view.await == SichuanAwait.MELD || view.await == SichuanAwait.TSUMO || view.await == SichuanAwait.RON) && view.meldChoices.isNotEmpty() && view.deadlineMs > 0) {
                 if (current?.matches(payload.pos, view.meldToken) != true) {

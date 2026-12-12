@@ -2,12 +2,14 @@ package sodium.mymahjong.game.mahjong.sichuan
 
 import sodium.mymahjong.MOD_ID
 import sodium.mymahjong.registry.SoundRegistry
-import sodium.mymahjong.block.MahjongStool
+import sodium.mymahjong.game.TableSeats
+import sodium.mymahjong.game.botPosition
+import sodium.mymahjong.game.prepareSeats
+import sodium.mymahjong.game.leaveTableSeat
 import sodium.mymahjong.blockentity.MahjongTableBlockEntity
 import sodium.mymahjong.entity.DiceEntity
 import sodium.mymahjong.entity.MahjongTileEntity
 import sodium.mymahjong.util.sendTitles
-import sodium.mymahjong.entity.SeatEntity
 import sodium.mymahjong.game.GameBase
 import sodium.mymahjong.game.GameStatus
 import sodium.mymahjong.game.mahjong.riichi.model.MahjongTile
@@ -17,6 +19,9 @@ import sodium.mymahjong.network.sichuan_game.SichuanAwait
 import sodium.mymahjong.network.sichuan_game.SichuanGameBehavior
 import sodium.mymahjong.network.sichuan_game.SichuanGamePayload
 import sodium.mymahjong.network.sichuan_game.SichuanView
+import sodium.mymahjong.network.sichuan_game.SichuanSettlement
+import sodium.mymahjong.network.sichuan_game.SichuanResultSeat
+import sodium.mymahjong.entity.MahjongBotEntity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -66,6 +71,10 @@ class SichuanMahjongGame(
     private val TSUMO_TIMEOUT_MS = 10_000L
     private var actionDeadlineNanos = 0L
 
+    private var layout: TableSeats? = null
+    fun physicalSide(index: Int) = layout?.side(index) ?: index
+    fun logicalSeat(side: Int) = layout?.seat(side) ?: side
+
     /** 牌桌中心，牌的擺放都以這裡為基準 */
     val tableCenterPos: Vec3d = Vec3d(pos.x + 0.5, pos.y + 1.0, pos.z + 0.5)
 
@@ -79,6 +88,10 @@ class SichuanMahjongGame(
     val seat: MutableList<SichuanPlayer> = mutableListOf()
 
     /** 各座位的累計分數變化 */
+    private val results = Array(4) { "" }
+    private val ledger = mutableListOf<String>()
+    private fun wind(index: Int) = "东南西北"[index]
+
     val deltas: IntArray = IntArray(4)
 
     private var jobRound: Job? = null
@@ -113,7 +126,7 @@ class SichuanMahjongGame(
     /** 加入一個機器人（使用既有的機器人實體） */
     fun addBot() = onServer {
         if (status != GameStatus.WAITING || players.size >= 4) return@onServer
-        players += SichuanBot(world = world, pos = tableCenterPos, gamePos = pos)
+        players += SichuanBot(world = world, pos = pos.botPosition(players.size), gamePos = pos)
     }
 
     fun readyOrNot(player: ServerPlayerEntity, ready: Boolean) = onServer {
@@ -142,13 +155,16 @@ class SichuanMahjongGame(
 
     private fun startRound(scenario: SichuanScenario?) = onServer {
         if (status != GameStatus.WAITING || jobRound != null || players.size != 4) return@onServer
+        val plan = prepareSeats() ?: return@onServer
+        layout = plan
         val generation = ++roundGeneration
         deltas.fill(0)
+        results.fill("")
+        ledger.clear()
         state = null
         status = GameStatus.PLAYING
         seat.clear()
-        // 座位順序 = 加入順序，等待室顯示的東南西北才與實際一致（原本是隨機編排）
-        seat += players
+        seat += plan.order.map { players[it] }
         val round = CoroutineScope(serverDispatcher).launch(start = CoroutineStart.LAZY) {
             try {
                 board.clear()
@@ -156,7 +172,6 @@ class SichuanMahjongGame(
                     player.seatIndex = index
                     player.points = 0
                     player.finished = false
-                    teleportToSeat(player, index)
                 }
                 syncMahjongTable()
                 delay(600)
@@ -175,35 +190,6 @@ class SichuanMahjongGame(
         }
         jobRound = round
         round.start()
-    }
-
-    /**
-     * 把玩家傳到座位上。與立直 [sodium.mymahjong.game.mahjong.riichi.MahjongGame.start] 相同的幾何：
-     * 座位 0=+x、1=-z、2=-x、3=+z，面朝牌桌。
-     * */
-    private fun teleportToSeat(player: SichuanPlayer, index: Int) {
-        val yaw = 90f - 90f * index
-        val stoolX = pos.x + if (index == 0) 2 else if (index == 2) -2 else 0
-        val stoolZ = pos.z + if (index == 1) -2 else if (index == 3) 2 else 0
-        val stoolPos = BlockPos(stoolX, pos.y, stoolZ)
-        val block = world.getBlockState(stoolPos).block
-        if (block is MahjongStool && SeatEntity.canSpawnAt(world, stoolPos, checkEntity = false)) {
-            val x = pos.x + 0.5 + if (index == 0) 3 else if (index == 2) -3 else 0
-            val z = pos.z + 0.5 + if (index == 1) -3 else if (index == 3) 3 else 0
-            player.teleport(world, x, pos.y.toDouble(), z, yaw, 0f)
-            SeatEntity.forceSpawnAt(
-                world = world,
-                pos = stoolPos,
-                entity = player.entity,
-                sitOffsetY = MahjongStool.SIT_OFFSET_Y
-            )
-        } else {
-            // 沒有凳子就退到桌子邊緣，四家各偏一點免得疊在一起
-            val dx = if (index == 0) 0.5 else if (index == 2) -0.5 else 0.0
-            val dz = if (index == 1) -0.5 else if (index == 3) 0.5 else 0.0
-            player.teleport(world, pos.x + 0.5 + dx, pos.y + 1.2, pos.z + 0.5 + dz, yaw + 180f, 0f)
-        }
-        if (player.isBot) (player.entity as? sodium.mymahjong.entity.MahjongBotEntity)?.isInvisible = false
     }
 
     // ─────────────────────────────────────── 等待玩家輸入
@@ -395,7 +381,7 @@ class SichuanMahjongGame(
     }
 
     /** 把視圖送給每個真人玩家 */
-    private fun broadcastView() {
+    private fun broadcastView(settlement: SichuanSettlement? = null) {
         seat.forEachIndexed { index, player ->
             if (player.isBot) return@forEachIndexed
             val entity = player.entity as? ServerPlayerEntity ?: return@forEachIndexed
@@ -404,7 +390,7 @@ class SichuanMahjongGame(
                 SichuanGamePayload(
                     behavior = SichuanGameBehavior.SYNC_VIEW,
                     pos = pos,
-                    extraData = buildView(index).toJsonString()
+                    extraData = buildView(index).copy(settlement = settlement).toJsonString()
                 )
             )
         }
@@ -633,11 +619,15 @@ class SichuanMahjongGame(
         // ── 結算：三家胡牌就正常結束；牌牆摸完則做流局結算（花豬、未聽牌罰則）
         applyDeltas(state.finishRound())
         state.drawDetails?.let { detail ->
+            detail.flowerPigs.forEach { results[it] = "花猪" }
+            detail.notReady.forEach { results[it] = "未听牌" }
             fun names(seats: List<Int>) = seats.joinToString("、") { seatName(it) }.ifEmpty { "无" }
             broadcast(Text.literal("流局 · 花猪：${names(detail.flowerPigs)} · 听牌：${names(detail.tenpai.keys.toList())} · 未听：${names(detail.notReady)}")
                 .formatted(Formatting.YELLOW))
             detail.tenpai.forEach { (index, ready) ->
                 val win = ready.win
+                results[index] = "听牌 · ${win.cappedFan} 番"
+                ledger += "${wind(index)} · 最大叫 ${SichuanTiles.display(ready.tile)} · ${win.display()} · ${win.cappedFan} 番 · ${win.base} 分"
                 broadcast(Text.literal("${seatName(index)} 最大叫：${SichuanTiles.display(ready.tile)} · ${win.display()} · 计 ${win.cappedFan} 番 · ${win.base} 分"))
             }
             (detail.transfers + state.drawKanRefunds).forEach { payment ->
@@ -645,6 +635,10 @@ class SichuanMahjongGame(
             }
         }
         seat.forEach { it.points = deltas[it.seatIndex.coerceIn(0, 3)] }
+        broadcastView(SichuanSettlement(state.drawDetails != null, seat.mapIndexed { index, player ->
+            SichuanResultSeat(index, player.displayName, player.uuid, (player.entity as? MahjongBotEntity)?.code,
+                deltas[index], results[index].ifEmpty { "未胡牌" })
+        }, ledger.toList()))
         showResult()
         syncMahjongTable()
         delay(3000)
@@ -713,12 +707,15 @@ class SichuanMahjongGame(
     }
 
     private fun announceWin(index: Int, action: String, win: SichuanFanResult, payers: Set<Int>) {
+        results[index] = "$action · ${win.cappedFan} 番"
+        ledger += "${wind(index)} · $action · ${win.display()} · ${win.rawFan} 番（计 ${win.cappedFan} 番）"
         broadcast(Text.literal("${seatName(index)} $action · ${win.display()} · ${win.rawFan} 番（计 ${win.cappedFan} 番）· 底分 ${win.base}")
             .formatted(Formatting.GOLD))
         payers.forEach { payer -> announcePayment(payer, index, win.base, action) }
     }
 
     private fun announcePayment(from: Int, to: Int, amount: Int, reason: String) {
+        ledger += "${wind(from)} → ${wind(to)}    $reason    $amount 分"
         broadcast(Text.literal("${seatName(from)} → ${seatName(to)}：$amount 分（$reason）").formatted(Formatting.GRAY))
     }
 
@@ -816,10 +813,10 @@ class SichuanMahjongGame(
                 p.seatIndex = -1
                 p.hand = SichuanHand()
                 p.ready = p.isBot || players.firstOrNull() === p
-                p.entity.stopRiding()
-                if (p.isBot) p.entity.isInvisible = true
+                (p.entity as? MahjongBotEntity)?.leaveTableSeat()
             }
             seat.clear()
+            layout = null
             if (sync) syncMahjongTable()
         }
     }
@@ -856,9 +853,11 @@ class SichuanMahjongGame(
             blockEntity.playerEntityNames[i] = player?.name ?: ""
             blockEntity.bots[i] = player?.isBot ?: false
             blockEntity.ready[i] = player?.ready ?: false
-            blockEntity.seat[i] = if (status == GameStatus.PLAYING) (player?.uuid ?: "") else ""
-            blockEntity.points[i] = deltas.getOrElse(i) { 0 }
+            val logical = logicalSeat(i)
+            blockEntity.seat[i] = seat.getOrNull(logical)?.uuid ?: ""
+            blockEntity.points[i] = deltas[logical]
         }
+        blockEntity.dealer = seat.firstOrNull()?.uuid ?: ""
         blockEntity.playing = status == GameStatus.PLAYING
         blockEntity.markDirty()
     }

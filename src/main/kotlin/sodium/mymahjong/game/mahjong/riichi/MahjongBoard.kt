@@ -353,7 +353,7 @@ class MahjongBoard(
      **/
     suspend fun assignWallAndHands(dicePoints: Int) {
         withContext(Dispatchers.Default) {
-            val directionIndex = (4 - ((dicePoints % 4 - 1) + game.round.round) % 4) //從哪邊開始拿牌
+            val directionIndex = (4 - ((dicePoints % 4 - 1) + game.physicalSide(game.round.round)) % 4) //從哪邊開始拿牌
             val startingStackIndex = 2 * dicePoints //從開始處數第幾張牌開始拿
             val dealer = game.seat[game.round.round] //莊家
             val newWall = MutableList(wall.size) {
@@ -398,7 +398,7 @@ class MahjongBoard(
         lastTile: MahjongTileEntity? = null,
     ) {
         if (player !in game.seat) return
-        val seatIndex = game.seat.indexOf(player)
+        val seatIndex = game.physicalSide(game.seat.indexOf(player))
         val tableCenterPos = game.tableCenterPos
         with(player) {
             val tileAmount = hands.size
@@ -460,7 +460,7 @@ class MahjongBoard(
         openDoorPlayer: MahjongPlayerBase,
     ) {
         if (player !in game.seat) return
-        val seatIndex = game.seat.indexOf(player)
+        val seatIndex = game.physicalSide(game.seat.indexOf(player))
         val tableCenterPos = game.tableCenterPos
         val halfWidthOfSixTiles = (MAHJONG_TILE_WIDTH * 6 / 2.0)
         val paddingFromCenter =
@@ -553,7 +553,7 @@ class MahjongBoard(
     ) {
         //記得實體的座標是以實體本身底部的正中央為主
         if (player !in game.seat) return
-        val seatIndex = game.seat.indexOf(player)
+        val seatIndex = game.physicalSide(game.seat.indexOf(player))
         val tableCenterPos = game.tableCenterPos
         val halfTableLengthNoBorder = 0.5 + 15.0 / 16.0 //沒有包含邊框的半張桌子長度
         val halfHeightOfTile = MAHJONG_TILE_HEIGHT / 2.0 //麻將牌高度的一半
@@ -790,7 +790,7 @@ class MahjongBoard(
      * */
     fun putRiichiStick(player: MahjongPlayerBase) {
         if (player !in game.seat) return
-        val seatIndex = game.seat.indexOf(player)
+        val seatIndex = game.physicalSide(game.seat.indexOf(player))
         val tableCenterPos = game.tableCenterPos
         val halfWidthOfSixTiles = (MAHJONG_TILE_WIDTH * 6 / 2.0)
         val paddingFromCenter = //距離牌桌中心到點棒的距離 y
@@ -824,7 +824,7 @@ class MahjongBoard(
      * */
     private fun moveStickTo(player: MahjongPlayerBase, index: Int, stick: MahjongScoringStickEntity) {
         if (player !in game.seat) return
-        val seatIndex = game.seat.indexOf(player)
+        val seatIndex = game.physicalSide(game.seat.indexOf(player))
         val tableCenterPos = game.tableCenterPos
         //記得實體的座標是以實體本身底部的正中央為主
         val halfTableLengthNoBorder = 0.5 + 15.0 / 16.0 //沒有包含邊框的半張桌子長度

@@ -37,7 +37,7 @@ class SichuanMeldScreen(
         }
     }
 
-    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         val left = (width - buttonWidth) / 2
         MahjongTableUi.panel(context, left - 8, panelTop, buttonWidth + 16, 44 + (choices.size + 1) * 24)
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, panelTop + 8, MahjongTableUi.GOLD)
@@ -48,7 +48,11 @@ class SichuanMeldScreen(
         context.fill(left, panelTop + 34, left + buttonWidth, panelTop + 36, MahjongTableUi.BORDER)
         val progress = (buttonWidth * (remaining.toDouble() / durationNanos)).toInt()
         context.fill(left, panelTop + 34, left + progress, panelTop + 36, color)
+    }
+
+    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
         super.render(context, mouseX, mouseY, delta)
+        val left = (width - buttonWidth) / 2
         choices.keys.forEachIndexed { index, key ->
             tileIcons[key]?.paint(context, left + 9, panelTop + 42 + index * 24, mouseX, mouseY)
         }

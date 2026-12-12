@@ -46,7 +46,7 @@ class MahjongTableJoinScreen(
         join.active = System.nanoTime() >= requestRetryAt && !mahjongTable.playing && (joined || seated < 4)
     }
 
-    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         MahjongTableUi.panel(context, left, top, panelWidth, 124)
         tile.paint(context, left + 13, top + 13, mouseX, mouseY)
         MahjongTableUi.text(context, textRenderer, title, left + 42, top + 15, panelWidth - 55, MahjongTableUi.GOLD)
@@ -63,6 +63,5 @@ class MahjongTableJoinScreen(
             left + 20, top + 54, panelWidth - 40, MahjongTableUi.TEXT)
         MahjongTableUi.text(context, textRenderer, Text.translatable("$MOD_ID.gui.table.$status"),
             left + 20, top + 68, panelWidth - 40, MahjongTableUi.MUTED)
-        super.render(context, mouseX, mouseY, delta)
     }
 }

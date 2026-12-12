@@ -1,7 +1,10 @@
 package sodium.mymahjong.game.mahjong.riichi
 
 import sodium.mymahjong.MOD_ID
-import sodium.mymahjong.block.MahjongStool
+import sodium.mymahjong.game.TableSeats
+import sodium.mymahjong.game.botPosition
+import sodium.mymahjong.game.prepareSeats
+import sodium.mymahjong.game.leaveTableSeat
 import sodium.mymahjong.blockentity.MahjongTableBlockEntity
 import sodium.mymahjong.entity.*
 import sodium.mymahjong.game.GameBase
@@ -36,7 +39,6 @@ import net.minecraft.text.Style
 import net.minecraft.text.Text
 import net.minecraft.util.Formatting
 import net.minecraft.util.math.BlockPos
-import net.minecraft.util.math.Direction
 import net.minecraft.util.math.MathHelper
 import net.minecraft.util.math.Vec3d
 import org.mahjong4j.PersonalSituation
@@ -77,13 +79,14 @@ class MahjongGame(
      * */
     private val board = MahjongBoard(this)
 
-    /**
-     * 桌子正中央的座標
-     * */
+    private var layout: TableSeats? = null
+    fun physicalSide(index: Int) = layout?.side(index) ?: index
+    fun logicalSeat(side: Int) = layout?.seat(side) ?: side
+
     val tableCenterPos = Vec3d(pos.x + 0.5, pos.y + 1.0, pos.z + 0.5)
 
     /**
-     * 座位會隨機從 players 編排, 順序是東南西北, 遊戲中的東與這個東是同個方向, 再來照麻將桌逆時針轉
+     * 从房主所在侧开始逆时针排列，等待室名单保持不变。
      * */
     var seat = mutableListOf<MahjongPlayerBase>()
 
@@ -142,7 +145,7 @@ class MahjongGame(
      * 加入機器人到遊戲
      * */
     fun addBot() {
-        val bot = MahjongBot(world = world, pos = tableCenterPos, gamePos = pos)
+        val bot = MahjongBot(world = world, pos = pos.botPosition(players.size), gamePos = pos)
         players += bot
     }
 
@@ -913,7 +916,7 @@ class MahjongGame(
         volume: Float = 1f,
         pitch: Float = 1f,
     ) {
-        val seatIndex = seat.indexOf(this)
+        val seatIndex = physicalSide(seat.indexOf(this))
         val x = pos.x + 0.5 + if (seatIndex == 0) 2 else if (seatIndex == 2) -2 else 0
         val y = pos.y.toDouble()
         val z = pos.z + 0.5 + if (seatIndex == 1) -2 else if (seatIndex == 3) 2 else 0
@@ -1355,68 +1358,11 @@ class MahjongGame(
      * 開始遊戲
      * */
     override fun start(sync: Boolean) {
-        //開始遊戲
+        if (status != GameStatus.WAITING || players.size != 4) return
+        val plan = prepareSeats() ?: return
+        layout = plan
+        seat = plan.order.map { players[it] }.toMutableList()
         status = GameStatus.PLAYING
-        seat = players.toMutableList().apply {
-            // 不再隨機編排座位：座位順序 = 加入順序，等待室的東南西北標註才與實際一致
-            forEachIndexed { index, mjPlayer ->
-                //傳送到對應座位的
-                with(mjPlayer) {
-                    val yaw = 90 - 90f * index
-                    val stoolX = pos.x + if (index == 0) 2 else if (index == 2) -2 else 0
-                    val stoolZ = pos.z + if (index == 1) -2 else if (index == 3) 2 else 0
-                    val stoolBlockPos = BlockPos(stoolX, pos.y, stoolZ) //麻將凳應該在的位置
-                    val blockState = world.getBlockState(stoolBlockPos)
-                    val block = blockState.block //在麻將凳應該在的位置上的方塊
-                    if (block is MahjongStool && SeatEntity.canSpawnAt(
-                            world,
-                            stoolBlockPos,
-                            checkEntity = false
-                        )
-                    ) { //檢查有沒有麻將凳的存在和高度是否足夠
-                        ServerScheduler.scheduleDelayAction { //先傳送再讓玩家坐在椅子上, 因為先把玩家傳到椅子後面, 所以玩家會自動看向麻將桌
-                            val x = pos.x + 0.5 + if (index == 0) 3 else if (index == 2) -3 else 0
-                            val y = pos.y.toDouble()
-                            val z = pos.z + 0.5 + if (index == 1) -3 else if (index == 3) 3 else 0
-                            this.teleport(world, x, y, z, yaw, 0f) //先將玩家傳送到椅子後面
-                            // 座面高度（見 MahjongStool.SIT_OFFSET_Y）；原本玩家用 0.4、機器人用 0.625，兩者不一致且偏低
-                            val offsetY = MahjongStool.SIT_OFFSET_Y
-                            SeatEntity.forceSpawnAt(
-                                entity = this.entity,
-                                world = world,
-                                pos = stoolBlockPos,
-                                sitOffsetY = offsetY
-                            )
-                            if (this is MahjongBot) this.entity.isInvisible = false //Bot->傳送後再解除隱形
-                        }
-                    } else { //沒有麻將凳或者高度不夠
-                        fun BlockPos.collisionExists() =
-                            this.let { !world.getBlockState(it).getCollisionShape(world, it).isEmpty }
-
-                        val blockBelowCollisionExists = stoolBlockPos.offset(Direction.DOWN).collisionExists()
-                        val blockCollisionDoesNotExist = !stoolBlockPos.collisionExists()
-                        val blockAboveCollisionDoesNotExist = !stoolBlockPos.offset(Direction.UP).collisionExists()
-                        if (blockBelowCollisionExists && blockCollisionDoesNotExist && blockAboveCollisionDoesNotExist) {
-                            this.teleport(world, stoolX + 0.5, pos.y.toDouble(), stoolZ + 0.5, yaw, 0f) //將玩家傳送到凳子的位置上
-                        } else { //最後不能的話就生在桌子上, 會看向自己的凳子的方向
-                            // 往自己那一側偏一些, 否則四位玩家／機器人會完全重疊在同一格
-                            val sideOffset = 0.5
-                            val offsetX = if (index == 0) sideOffset else if (index == 2) -sideOffset else 0.0
-                            val offsetZ = if (index == 1) -sideOffset else if (index == 3) sideOffset else 0.0
-                            this.teleport(
-                                world,
-                                pos.x + 0.5 + offsetX,
-                                pos.y + 1.2,
-                                pos.z + 0.5 + offsetZ,
-                                yaw + 180, //yaw 會朝凳子方向
-                                0f
-                            )
-                        }
-                        if (this is MahjongBot) this.entity.isInvisible = false //Bot->傳送後再解除隱形
-                    }
-                }
-            }
-        }
         round = rule.length.getStartingRound()
         players.forEach {
             it.points = rule.startingPoints //設置玩家的初始點數
@@ -1454,10 +1400,8 @@ class MahjongGame(
         clearStuffs()
         round = MahjongRound()
         realPlayers.forEach { it.gameOver() }
-        botPlayers.forEach { //將電腦傳回原本的位置
-            it.entity.isInvisible = true
-            it.entity.teleport(tableCenterPos.x, tableCenterPos.y, tableCenterPos.z)
-        }
+        botPlayers.forEach { it.entity.leaveTableSeat() }
+        layout = null
         if (sync) syncMahjongTable()  //結束遊戲要同步麻將桌
     }
 

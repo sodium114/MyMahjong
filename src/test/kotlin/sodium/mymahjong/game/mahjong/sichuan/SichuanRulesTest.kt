@@ -1,5 +1,8 @@
 package sodium.mymahjong.game.mahjong.sichuan
 
+import sodium.mymahjong.network.sichuan_game.SichuanView
+import sodium.mymahjong.network.sichuan_game.SichuanSettlement
+import sodium.mymahjong.network.sichuan_game.SichuanResultSeat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -15,6 +18,30 @@ import org.junit.jupiter.api.Test
  * 這些全是純邏輯，不需要開遊戲：`./gradlew test`
  * */
 class SichuanRulesTest {
+
+    @Test
+    fun `final scores keep tied bots and seat identities across network round trip`() {
+        val scores = listOf(-12, 4, 4, 4)
+        val seats = scores.mapIndexed { seat, points ->
+            SichuanResultSeat(seat, "麻将机器人", "id-$seat", 0, points, if (seat == 0) "未胡牌" else "点炮胡")
+        }
+        val result = SichuanSettlement(false, seats, listOf("东 → 南    点炮胡    4 分"))
+        val view = SichuanView(phase = "SETTLED", mySeat = 1, deltas = scores, settlement = result)
+        val decoded = SichuanView.fromJsonString(view.toJsonString())
+        assertEquals(result, decoded.settlement)
+        assertEquals(listOf(1, 2, 3, 0), decoded.settlement!!.ranked.map { it.seat })
+        assertEquals(0, decoded.settlement.ranked.sumOf { it.points })
+    }
+
+    @Test
+    fun `draw details survive final view and do not carry into the next round`() {
+        val details = listOf("东 · 最大叫 1万", "西 → 东    查大叫    8 分", "南 → 北    流局退税    2 分")
+        val draw = SichuanSettlement(true, emptyList(), details)
+        val view = SichuanView(phase = "SETTLED", settlement = draw)
+        assertEquals(draw, SichuanView.fromJsonString(view.toJsonString()).settlement)
+        assertNull(SichuanView.fromJsonString(SichuanView().toJsonString()).settlement)
+        assertNull(SichuanView.fromJsonString("""{"phase":"SETTLED"}""").settlement)
+    }
 
     @Test
     fun `pass win mode resets only on drawing and can allow a higher payment`() {

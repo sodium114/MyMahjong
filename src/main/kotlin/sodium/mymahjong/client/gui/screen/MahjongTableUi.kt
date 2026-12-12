@@ -1,6 +1,10 @@
 package sodium.mymahjong.client.gui.screen
 
 import net.minecraft.client.MinecraftClient
+import net.minecraft.client.gui.PlayerSkinDrawer
+import net.minecraft.client.util.DefaultSkinHelper
+import sodium.mymahjong.game.mahjong.riichi.model.MahjongTile
+import java.util.UUID
 import net.minecraft.client.font.TextRenderer
 import net.minecraft.client.gui.DrawContext
 import net.minecraft.client.gui.screen.Screen
@@ -9,9 +13,9 @@ import net.minecraft.text.Text
 
 /** Shared visual language for the table and in-game choice screens. */
 internal object MahjongTableUi {
-    const val PANEL = 0xFF182427.toInt()
-    const val CARD = 0xFF223134.toInt()
-    const val BORDER = 0xFF405656.toInt()
+    const val PANEL = 0xFF23383A.toInt()
+    const val CARD = 0xFF324C4E.toInt()
+    const val BORDER = 0xFF608280.toInt()
     const val GOLD = 0xFFE8C88D.toInt()
     const val TEXT = 0xFFF1EDE1.toInt()
     const val MUTED = 0xFFB7C9C2.toInt()
@@ -40,13 +44,46 @@ internal object MahjongTableUi {
 abstract class MahjongTableScreen(title: Text) : Screen(title) {
     override fun shouldPause(): Boolean = false
 
-    override fun renderBackground(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    // Screen.render draws the background before its widgets. Keep dimming behind the panel.
+    final override fun renderBackground(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
         context.fill(0, 0, width, height, 0x64000000)
+        renderPanel(context, mouseX, mouseY)
     }
+
+    protected abstract fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int)
 
     protected fun tableButton(
         label: Text, x: Int, y: Int, width: Int, height: Int, primary: Boolean = false, action: () -> Unit,
     ): ButtonWidget = addDrawableChild(TableButton(label, x, y, width, height, primary, action))
+
+    protected fun label(ctx: DrawContext, value: String, x: Int, y: Int, limit: Int, color: Int = MahjongTableUi.TEXT) =
+        MahjongTableUi.text(ctx, textRenderer, Text.literal(value), x, y, limit, color)
+
+    protected fun rightLabel(ctx: DrawContext, value: String, right: Int, y: Int, color: Int) {
+        ctx.drawText(textRenderer, value, right - textRenderer.getWidth(value), y, color, false)
+    }
+
+    protected fun face(ctx: DrawContext, uuid: String, bot: Int?, x: Int, y: Int) {
+        if (bot != null) {
+            tile(ctx, MahjongTile.entries.getOrNull(bot) ?: MahjongTile.S1, x + 2, y, 12)
+        } else {
+            val id = runCatching { UUID.fromString(uuid) }.getOrNull() ?: return
+            val skin = client?.networkHandler?.getPlayerListEntry(id)?.skinTextures ?: DefaultSkinHelper.getSkinTextures(id)
+            PlayerSkinDrawer.draw(ctx, skin.texture(), x, y, 16, true, false)
+        }
+    }
+
+    protected fun tile(ctx: DrawContext, tile: MahjongTile, x: Int, y: Int, w: Int) {
+        if (tile == MahjongTile.UNKNOWN) ctx.fill(x, y, x + w, y + w * 4 / 3, MahjongTableUi.JADE)
+        else io.github.cottonmc.cotton.gui.client.ScreenDrawing.texturedRect(
+            ctx, x, y, w, w * 4 / 3, tile.surfaceIdentifier, -1
+        )
+    }
+
+    protected fun rebuild() {
+        clearChildren()
+        init()
+    }
 
     private class TableButton(
         label: Text, x: Int, y: Int, width: Int, height: Int, private val primary: Boolean, action: () -> Unit,
@@ -54,10 +91,10 @@ abstract class MahjongTableScreen(title: Text) : Screen(title) {
         override fun renderWidget(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
             val hovered = isHovered || isFocused
             val fill = when {
-                !active -> 0xFF293334.toInt()
-                primary && hovered -> 0xFF2E7763.toInt()
-                primary -> 0xFF235E4E.toInt()
-                hovered -> 0xFF394D50.toInt()
+                !active -> 0xFF2A3E40.toInt()
+                primary && hovered -> 0xFF258465.toInt()
+                primary -> 0xFF196F56.toInt()
+                hovered -> 0xFF406061.toInt()
                 else -> MahjongTableUi.CARD
             }
             val outline = if (active && hovered) MahjongTableUi.GOLD else MahjongTableUi.BORDER

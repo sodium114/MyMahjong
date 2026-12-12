@@ -4,8 +4,7 @@ import sodium.mymahjong.MOD_ID
 import me.shedaniel.autoconfig.ConfigData
 import me.shedaniel.autoconfig.annotation.Config
 
-private const val DEFAULT_COLOR_RED = 0x7f271c1d
-private const val DEFAULT_COLOR_GREEN = 0x7f597d2a
+private const val DEFAULT_HUD_COLOR = 0xD923383A.toInt()
 
 /**
  * 這個模組的設定檔
@@ -27,7 +26,7 @@ data class ModConfig(
      * */
     data class TileHints(
         var displayHud: Boolean = true,
-        val hudAttribute: HudAttribute = HudAttribute(0.0, 0.6, DEFAULT_COLOR_GREEN)
+        val hudAttribute: HudAttribute = HudAttribute(0.0, 0.6, DEFAULT_HUD_COLOR)
     ) : ConfigData
 
     /**
@@ -42,7 +41,7 @@ data class ModConfig(
      * */
     data class QuickActions(
         var displayHudWhenPlaying: Boolean = true,
-        val hudAttribute: HudAttribute = HudAttribute(0.0, 0.6, DEFAULT_COLOR_RED),
+        val hudAttribute: HudAttribute = HudAttribute(0.0, 0.6, DEFAULT_HUD_COLOR),
         var autoArrange: Boolean = true,
         var autoCallWin: Boolean = false,
         var noChiiPonKan: Boolean = false,

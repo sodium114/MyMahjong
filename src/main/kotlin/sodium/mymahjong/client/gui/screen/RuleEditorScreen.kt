@@ -116,7 +116,7 @@ class RuleEditorScreen(
         apply.active = valid
     }
 
-    override fun render(context: DrawContext, mouseX: Int, mouseY: Int, delta: Float) {
+    override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         MahjongTableUi.panel(context, left, top, panelWidth, panelHeight)
         val heading = title.copy().append(" · ").append(Text.translatable("$MOD_ID.game.mode.riichi"))
         MahjongTableUi.text(context, textRenderer, heading, left + 12, top + 11, panelWidth - 24, MahjongTableUi.GOLD)
@@ -137,7 +137,6 @@ class RuleEditorScreen(
             MahjongTableUi.text(context, textRenderer, Text.translatable("$MOD_ID.gui.invalid_value"),
                 left + 12, top + panelHeight - 39, panelWidth - 24, MahjongTableUi.RED)
         }
-        super.render(context, mouseX, mouseY, delta)
     }
 
     private fun rowTop(index: Int) = top + 48 + index * rowHeight
