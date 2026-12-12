@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LLL",
+    " | ",
+    " = "
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:polished_deepslate"
+    },
+    "|": {
+      "tag": "minecraft:wooden_fences"
+    },
+    "=": {
+      "tag": "minecraft:wooden_slabs"
+    }
+  },
+  "result": {
+    "id": "mymahjong:mahjong_table_deepslate",
+    "count": 1
+  }
+}

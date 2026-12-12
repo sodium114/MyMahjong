@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "mymahjong:block/mahjong_stool_dark_oak",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "mymahjong:block/mahjong_stool_dark_oak",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "mymahjong:block/mahjong_stool_dark_oak",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "mymahjong:block/mahjong_stool_dark_oak",
+      "y": 270
+    }
+  }
+}

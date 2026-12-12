@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "==",
+    "||"
+  ],
+  "key": {
+    "=": {
+      "item": "minecraft:polished_deepslate"
+    },
+    "|": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "mymahjong:mahjong_stool_deepslate",
+    "count": 1
+  }
+}

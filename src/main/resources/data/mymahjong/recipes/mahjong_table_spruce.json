@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LLL",
+    " | ",
+    " = "
+  ],
+  "key": {
+    "L": {
+      "item": "minecraft:spruce_planks"
+    },
+    "|": {
+      "tag": "minecraft:wooden_fences"
+    },
+    "=": {
+      "tag": "minecraft:wooden_slabs"
+    }
+  },
+  "result": {
+    "id": "mymahjong:mahjong_table_spruce",
+    "count": 1
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "mymahjong",
+  "version": "${version}",
+  "name": "My Mahjong",
+  "description": "在我的世界里打麻将：立直麻将（日本规则）与四川麻将（血战到底），支持四人联机、机器人对战，以及创造模式下的牌面调试。",
+  "authors": [
+    "sodium"
+  ],
+  "license": "MIT",
+  "icon": "assets/mymahjong/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "sodium.mymahjong.MyMahjong"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "sodium.mymahjong.MyMahjongClient"
+      }
+    ],
+    "modmenu": [
+      "sodium.mymahjong.client.ModMenuIntegration"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.12.8",
+    "fabric": "*",
+    "minecraft": "1.20.x",
+    "fabric-language-kotlin": "*",
+    "cloth-config2": ">=10.0.96"
+  }
+}

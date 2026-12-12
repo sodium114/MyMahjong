@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "==",
+    "||"
+  ],
+  "key": {
+    "=": {
+      "item": "minecraft:cherry_planks"
+    },
+    "|": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "mymahjong:mahjong_stool_cherry",
+    "count": 1
+  }
+}

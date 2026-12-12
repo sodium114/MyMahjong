@@ -1,0 +1,6 @@
+{
+	"parent": "mymahjong:item/mahjong_scoring_stick_base",
+	"textures": {
+		"1": "mymahjong:item/mahjong_scoring_stick/10000"
+	}
+}

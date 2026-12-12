@@ -1,0 +1,43 @@
+# gradle
+
+.gradle/
+build/
+out/
+
+# idea
+
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# eclipse
+
+*.launch
+
+# vscode
+
+.settings/
+.vscode/
+bin/
+.classpath
+.project
+
+# macos
+
+*.DS_STORE
+
+# fabric
+
+run/
+
+# 旧 MaJiang 工程备份（确认不需要后可删）
+_old_majiang_20261024/
+
+# kotlin
+.kotlin/
+# Local reference material, working copies and previews
+/dev/*/
+__pycache__/
+.env
+.env.*

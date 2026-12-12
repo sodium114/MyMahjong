@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "mymahjong:block/mahjong_stool_spruce",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "mymahjong:block/mahjong_stool_spruce",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "mymahjong:block/mahjong_stool_spruce",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "mymahjong:block/mahjong_stool_spruce",
+      "y": 270
+    }
+  }
+}

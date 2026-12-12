@@ -1,0 +1,169 @@
+package sodium.mymahjong
+
+import sodium.mymahjong.client.ModConfig
+import sodium.mymahjong.client.gui.screen.ConfigScreen
+import sodium.mymahjong.client.gui.screen.HudPositionEditorScreen
+import sodium.mymahjong.client.gui.screen.MyMahjongHud
+import sodium.mymahjong.client.gui.screen.yaku_overview.YakuOverviewScreen
+import sodium.mymahjong.client.render.*
+import sodium.mymahjong.network.mahjong_game.MahjongGamePayloadListener
+import sodium.mymahjong.network.mahjong_table.MahjongTablePayloadListener
+import sodium.mymahjong.network.mahjong_tile_code.MahjongTileCodePayloadListener
+import sodium.mymahjong.registry.BlockEntityTypeRegistry
+import sodium.mymahjong.registry.EntityTypeRegistry
+import sodium.mymahjong.registry.ItemRegistry
+import sodium.mymahjong.scheduler.client.ClientScheduler
+import me.shedaniel.autoconfig.AutoConfig
+import me.shedaniel.autoconfig.serializer.GsonConfigSerializer
+import net.fabricmc.api.ClientModInitializer
+import net.fabricmc.api.EnvType
+import net.fabricmc.api.Environment
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback
+import net.minecraft.client.world.ClientWorld
+import net.minecraft.text.Text
+import sodium.mymahjong.network.sichuan_game.SichuanAwait
+import sodium.mymahjong.network.sichuan_game.SichuanView
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
+import net.minecraft.client.MinecraftClient
+import net.minecraft.client.gui.screen.TitleScreen
+import net.minecraft.client.item.ClampedModelPredicateProvider
+import net.minecraft.client.item.ModelPredicateProviderRegistry
+import net.minecraft.client.option.KeyBinding
+import net.minecraft.client.render.block.entity.BlockEntityRendererFactories
+import net.minecraft.client.util.InputUtil
+import net.minecraft.component.DataComponentTypes
+import net.minecraft.util.Identifier
+import org.lwjgl.glfw.GLFW
+
+@Environment(EnvType.CLIENT)
+object MyMahjongClient : ClientModInitializer {
+
+    var playing = false //客戶端玩家是否在遊戲中
+        set(value) {
+            field = value
+            hud?.refresh()
+        }
+    lateinit var config: ModConfig
+        private set
+    var hud: MyMahjongHud? = null
+        private set
+
+    private var countdownWorld: ClientWorld? = null
+    private var countdownDeadline = 0L
+    private var countdownLabel = ""
+    private var selectedTileIds = emptySet<Int>()
+
+    fun isExchangeTileSelected(entity: sodium.mymahjong.entity.MahjongTileEntity): Boolean =
+        entity.world === countdownWorld && entity.id in selectedTileIds &&
+            entity.ownerUUID == MinecraftClient.getInstance().player?.uuidAsString
+
+
+    fun updateSichuanCountdown(world: ClientWorld, view: SichuanView) {
+        countdownWorld = if (view.deadlineMs > 0) world else null
+        countdownDeadline = System.nanoTime() + view.deadlineMs * 1_000_000
+        selectedTileIds = view.selectedTileIds.toSet()
+        countdownLabel = when (view.await) {
+            SichuanAwait.EXCHANGE -> "换三张"
+            SichuanAwait.VOID -> "定缺"
+            SichuanAwait.DISCARD -> "右键手牌出牌"
+            SichuanAwait.TSUMO, SichuanAwait.RON -> "胡牌确认"
+            SichuanAwait.MELD -> "碰杠确认"
+            SichuanAwait.NONE -> "等待其他玩家"
+        }
+    }
+
+    //KeyBinding
+    private val configKey: KeyBinding = registerKeyBinding(
+        translationKey = "key.$MOD_ID.open_config_gui",
+        code = GLFW.GLFW_KEY_SEMICOLON,
+    )
+    val hudPositionEditorKey: KeyBinding = registerKeyBinding(
+        translationKey = "key.$MOD_ID.open_hud_position_editor",
+    )
+    val yakuOverviewKey: KeyBinding = registerKeyBinding(
+        translationKey = "key.$MOD_ID.open_yaku_overview",
+    )
+
+    override fun onInitializeClient() {
+        logger.info("Initializing client")
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick)
+        ClientLifecycleEvents.CLIENT_STOPPING.register { ClientScheduler.onStopping() }
+
+        // Entity Renderer
+        EntityRendererRegistry.register(EntityTypeRegistry.dice, ::DiceEntityRenderer)
+        EntityRendererRegistry.register(EntityTypeRegistry.seat, ::SeatEntityRenderer)
+        EntityRendererRegistry.register(EntityTypeRegistry.mahjongBot, ::MahjongBotEntityRenderer)
+        EntityRendererRegistry.register(EntityTypeRegistry.mahjongScoringStick, ::MahjongScoringStickEntityRenderer)
+        EntityRendererRegistry.register(EntityTypeRegistry.mahjongTile, ::MahjongTileEntityRenderer)
+
+        // BlockEntity Renderer
+        BlockEntityRendererFactories.register(BlockEntityTypeRegistry.mahjongTable, ::MahjongTableBlockEntityRenderer)
+
+        // Model Predicate Provider
+        val modelPredicateProvider = ClampedModelPredicateProvider { stack, _, _, _ ->
+            val code = stack.get(DataComponentTypes.CUSTOM_DATA)?.copyNbt()?.getInt("code") ?: 0
+            code / 100f  // 這個值必須介於 0f ~ 1f 之間，所以 MahjongTile.code 除以 100 後，會對應到材質檔案之中的 predicate.code 欄位
+        }
+        ModelPredicateProviderRegistry.register(
+            ItemRegistry.mahjongTile,
+            Identifier("code"),
+            modelPredicateProvider
+        )
+        ModelPredicateProviderRegistry.register(
+            ItemRegistry.mahjongScoringStick,
+            Identifier("code"),
+            modelPredicateProvider
+        )
+
+        // Packet
+        MahjongTablePayloadListener.registerClient()
+        MahjongGamePayloadListener.registerClient()
+        MahjongTileCodePayloadListener.registerClient()
+        sodium.mymahjong.network.sichuan_game.SichuanGamePayloadListener.registerClient()
+
+        // Config
+        AutoConfig.register(ModConfig::class.java, ::GsonConfigSerializer)
+        config = AutoConfig.getConfigHolder(ModConfig::class.java).config
+
+        // HUD
+        HudRenderCallback.EVENT.register { context, _ ->
+            val client = MinecraftClient.getInstance()
+            if (countdownWorld == null || countdownWorld !== client.world || client.options.hudHidden) return@register
+            val remaining = countdownDeadline - System.nanoTime()
+            if (remaining <= 0) return@register
+            val seconds = (remaining + 999_999_999) / 1_000_000_000
+            val text = Text.literal("$countdownLabel · 剩余 ${seconds} 秒")
+            val x = context.scaledWindowWidth / 2
+            val y = 18
+            val halfWidth = (client.textRenderer.getWidth(text) + 1) / 2
+            context.fill(x - halfWidth - 5, y - 4, x + halfWidth + 5, y + 13, 0xA0000000.toInt())
+            context.drawCenteredTextWithShadow(client.textRenderer, text, x, y,
+                if (seconds <= 5) 0xFFFF5555.toInt() else 0xFFFFFFFF.toInt())
+        }
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            if (screen is TitleScreen && hud == null) hud = MyMahjongHud() //在第 1 次標題畫面初始化後, 再將 hud 初始化
+        }
+        ScreenEvents.BEFORE_INIT.register { _, _, _, _ -> hud?.reposition() } //在畫面 resize 的時候刷新 hud, 以適配螢幕大小
+    }
+
+    fun saveConfig() = AutoConfig.getConfigHolder(ModConfig::class.java).save()
+
+    private fun tick(client: MinecraftClient) {
+        if (countdownWorld !== client.world) countdownWorld = null
+        if (configKey.wasPressed()) client.setScreen(ConfigScreen.build(null))
+        if (hudPositionEditorKey.wasPressed()) hud?.also { client.setScreen(HudPositionEditorScreen(it)) }
+        if (yakuOverviewKey.wasPressed()) client.setScreen(YakuOverviewScreen())
+        ClientScheduler.tick(client)
+    }
+
+    private fun registerKeyBinding(
+        translationKey: String,
+        type: InputUtil.Type = InputUtil.Type.KEYSYM,
+        code: Int = InputUtil.UNKNOWN_KEY.code,
+        category: String = "key.category.$MOD_ID.main",
+    ): KeyBinding = KeyBindingHelper.registerKeyBinding(KeyBinding(translationKey, type, code, category))
+}

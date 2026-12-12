@@ -1,0 +1,6 @@
+{
+	"parent": "mymahjong:item/mahjong_tile_base",
+	"textures": {
+		"0": "mymahjong:item/mahjong_tile/mahjong_tile_m7"
+	}
+}

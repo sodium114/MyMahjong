@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "==",
+    "||"
+  ],
+  "key": {
+    "=": {
+      "item": "minecraft:quartz_block"
+    },
+    "|": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "mymahjong:mahjong_stool_quartz",
+    "count": 1
+  }
+}

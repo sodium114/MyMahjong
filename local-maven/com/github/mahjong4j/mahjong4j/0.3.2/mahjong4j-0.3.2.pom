@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.github.mahjong4j</groupId>
+  <artifactId>mahjong4j</artifactId>
+  <version>0.3.2</version>
+  <packaging>jar</packaging>
+
+  <name>mahjong4j</name>
+  <description>Japanese mahjong hand-calculation library. Local artifact mirror.</description>
+  <url>https://github.com/mahjong4j/mahjong4j</url>
+
+  <!--
+    取自 MahjongCraft 官方发布包 mahjongcraft-mc1.20.6-0.3.13.jar 内的
+    META-INF/jars/mahjong4j-0.3.2.jar，与作者构建时使用的 artifact 一致。
+
+    走本地仓库而不是 JitPack，是为了避免 JitPack 首次构建的分钟级等待
+    与构建失败风险。
+  -->
+</project>

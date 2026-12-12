@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.cottonmc</groupId>
+  <artifactId>LibGui</artifactId>
+  <version>10.0.0+1.20.6</version>
+  <packaging>jar</packaging>
+
+  <name>LibGui</name>
+  <description>Easier GUIs for Fabric. Local artifact mirror.</description>
+  <url>https://github.com/cottonmc/LibGui</url>
+
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://opensource.org/licenses/MIT</url>
+    </license>
+  </licenses>
+
+  <!--
+    这是 LibGui 10.0.0+1.20.6 的离线镜像。
+
+    原始来源 https://server.bbkr.space/artifactory/libs-release 的域名已注销
+    （DNS: Name or service not known），JitPack 也因该 maven 不可达而无法重建。
+
+    本 jar 取自 MahjongCraft 官方发布包 mahjongcraft-mc1.20.6-0.3.13.jar 内的
+    META-INF/jars/LibGui-10.0.0+1.20.6.jar，即作者构建时使用的同一 artifact。
+
+    LibGui 自身已内嵌 Jankson-Fabric 7.0.0+j1.2.3 与 libninepatch 1.2.0，
+    因此此处不声明任何依赖，避免 Gradle 去访问已死的宿主 maven。
+  -->
+</project>

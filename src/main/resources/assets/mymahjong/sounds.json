@@ -1,0 +1,269 @@
+{
+  "chii": {
+    "subtitle": "mymahjong.subtitle.chii",
+    "sounds": [
+      "mymahjong:chii"
+    ]
+  },
+  "pon": {
+    "subtitle": "mymahjong.subtitle.pon",
+    "sounds": [
+      "mymahjong:pon"
+    ]
+  },
+  "kan": {
+    "subtitle": "mymahjong.subtitle.kan",
+    "sounds": [
+      "mymahjong:kan"
+    ]
+  },
+  "riichi": {
+    "subtitle": "mymahjong.subtitle.riichi",
+    "sounds": [
+      {
+        "name": "mymahjong:riichi",
+        "stream": true
+      }
+    ]
+  },
+  "ron": {
+    "subtitle": "mymahjong.subtitle.ron",
+    "sounds": [
+      "mymahjong:ron"
+    ]
+  },
+  "tsumo": {
+    "subtitle": "mymahjong.subtitle.tsumo",
+    "sounds": [
+      "mymahjong:tsumo"
+    ]
+  },
+  "discard.m1": {
+    "subtitle": "mymahjong.subtitle.discard.m1",
+    "sounds": [
+      "mymahjong:discard/m1"
+    ]
+  },
+  "discard.m2": {
+    "subtitle": "mymahjong.subtitle.discard.m2",
+    "sounds": [
+      "mymahjong:discard/m2"
+    ]
+  },
+  "discard.m3": {
+    "subtitle": "mymahjong.subtitle.discard.m3",
+    "sounds": [
+      "mymahjong:discard/m3"
+    ]
+  },
+  "discard.m4": {
+    "subtitle": "mymahjong.subtitle.discard.m4",
+    "sounds": [
+      "mymahjong:discard/m4"
+    ]
+  },
+  "discard.m5": {
+    "subtitle": "mymahjong.subtitle.discard.m5",
+    "sounds": [
+      "mymahjong:discard/m5"
+    ]
+  },
+  "discard.m6": {
+    "subtitle": "mymahjong.subtitle.discard.m6",
+    "sounds": [
+      "mymahjong:discard/m6"
+    ]
+  },
+  "discard.m7": {
+    "subtitle": "mymahjong.subtitle.discard.m7",
+    "sounds": [
+      "mymahjong:discard/m7"
+    ]
+  },
+  "discard.m8": {
+    "subtitle": "mymahjong.subtitle.discard.m8",
+    "sounds": [
+      "mymahjong:discard/m8"
+    ]
+  },
+  "discard.m9": {
+    "subtitle": "mymahjong.subtitle.discard.m9",
+    "sounds": [
+      "mymahjong:discard/m9"
+    ]
+  },
+  "discard.p1": {
+    "subtitle": "mymahjong.subtitle.discard.p1",
+    "sounds": [
+      "mymahjong:discard/p1"
+    ]
+  },
+  "discard.p2": {
+    "subtitle": "mymahjong.subtitle.discard.p2",
+    "sounds": [
+      "mymahjong:discard/p2"
+    ]
+  },
+  "discard.p3": {
+    "subtitle": "mymahjong.subtitle.discard.p3",
+    "sounds": [
+      "mymahjong:discard/p3"
+    ]
+  },
+  "discard.p4": {
+    "subtitle": "mymahjong.subtitle.discard.p4",
+    "sounds": [
+      "mymahjong:discard/p4"
+    ]
+  },
+  "discard.p5": {
+    "subtitle": "mymahjong.subtitle.discard.p5",
+    "sounds": [
+      "mymahjong:discard/p5"
+    ]
+  },
+  "discard.p6": {
+    "subtitle": "mymahjong.subtitle.discard.p6",
+    "sounds": [
+      "mymahjong:discard/p6"
+    ]
+  },
+  "discard.p7": {
+    "subtitle": "mymahjong.subtitle.discard.p7",
+    "sounds": [
+      "mymahjong:discard/p7"
+    ]
+  },
+  "discard.p8": {
+    "subtitle": "mymahjong.subtitle.discard.p8",
+    "sounds": [
+      "mymahjong:discard/p8"
+    ]
+  },
+  "discard.p9": {
+    "subtitle": "mymahjong.subtitle.discard.p9",
+    "sounds": [
+      "mymahjong:discard/p9"
+    ]
+  },
+  "discard.s1": {
+    "subtitle": "mymahjong.subtitle.discard.s1",
+    "sounds": [
+      "mymahjong:discard/s1"
+    ]
+  },
+  "discard.s2": {
+    "subtitle": "mymahjong.subtitle.discard.s2",
+    "sounds": [
+      "mymahjong:discard/s2"
+    ]
+  },
+  "discard.s3": {
+    "subtitle": "mymahjong.subtitle.discard.s3",
+    "sounds": [
+      "mymahjong:discard/s3"
+    ]
+  },
+  "discard.s4": {
+    "subtitle": "mymahjong.subtitle.discard.s4",
+    "sounds": [
+      "mymahjong:discard/s4"
+    ]
+  },
+  "discard.s5": {
+    "subtitle": "mymahjong.subtitle.discard.s5",
+    "sounds": [
+      "mymahjong:discard/s5"
+    ]
+  },
+  "discard.s6": {
+    "subtitle": "mymahjong.subtitle.discard.s6",
+    "sounds": [
+      "mymahjong:discard/s6"
+    ]
+  },
+  "discard.s7": {
+    "subtitle": "mymahjong.subtitle.discard.s7",
+    "sounds": [
+      "mymahjong:discard/s7"
+    ]
+  },
+  "discard.s8": {
+    "subtitle": "mymahjong.subtitle.discard.s8",
+    "sounds": [
+      "mymahjong:discard/s8"
+    ]
+  },
+  "discard.s9": {
+    "subtitle": "mymahjong.subtitle.discard.s9",
+    "sounds": [
+      "mymahjong:discard/s9"
+    ]
+  },
+  "discard.east": {
+    "subtitle": "mymahjong.subtitle.discard.east",
+    "sounds": [
+      "mymahjong:discard/east"
+    ]
+  },
+  "discard.south": {
+    "subtitle": "mymahjong.subtitle.discard.south",
+    "sounds": [
+      "mymahjong:discard/south"
+    ]
+  },
+  "discard.west": {
+    "subtitle": "mymahjong.subtitle.discard.west",
+    "sounds": [
+      "mymahjong:discard/west"
+    ]
+  },
+  "discard.north": {
+    "subtitle": "mymahjong.subtitle.discard.north",
+    "sounds": [
+      "mymahjong:discard/north"
+    ]
+  },
+  "discard.white_dragon": {
+    "subtitle": "mymahjong.subtitle.discard.white_dragon",
+    "sounds": [
+      "mymahjong:discard/white_dragon"
+    ]
+  },
+  "discard.green_dragon": {
+    "subtitle": "mymahjong.subtitle.discard.green_dragon",
+    "sounds": [
+      "mymahjong:discard/green_dragon"
+    ]
+  },
+  "discard.red_dragon": {
+    "subtitle": "mymahjong.subtitle.discard.red_dragon",
+    "sounds": [
+      "mymahjong:discard/red_dragon"
+    ]
+  },
+  "discard.m5_red": {
+    "subtitle": "mymahjong.subtitle.discard.m5_red",
+    "sounds": [
+      "mymahjong:discard/m5_red"
+    ]
+  },
+  "discard.p5_red": {
+    "subtitle": "mymahjong.subtitle.discard.p5_red",
+    "sounds": [
+      "mymahjong:discard/p5_red"
+    ]
+  },
+  "discard.s5_red": {
+    "subtitle": "mymahjong.subtitle.discard.s5_red",
+    "sounds": [
+      "mymahjong:discard/s5_red"
+    ]
+  },
+  "rob_kan": {
+    "subtitle": "mymahjong.subtitle.rob_kan",
+    "sounds": [
+      "mymahjong:rob_kan"
+    ]
+  }
+}

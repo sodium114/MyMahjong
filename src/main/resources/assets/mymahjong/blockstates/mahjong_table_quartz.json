@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mymahjong:block/mahjong_table_quartz"
+    }
+  }
+}
