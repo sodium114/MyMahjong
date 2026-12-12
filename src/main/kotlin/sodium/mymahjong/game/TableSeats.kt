@@ -19,6 +19,9 @@ enum class TableSide(val dx: Int, val dz: Int, val yaw: Float) {
 }
 
 data class TableSeats(val first: TableSide, val order: List<Int>) {
+    fun rotate(roundIndex: Int) = TableSeats(TableSide.entries[side(roundIndex)],
+        List(4) { order[(it + roundIndex) % 4] })
+
     fun side(seat: Int) = (first.ordinal + seat) % 4
     fun seat(side: Int) = (side - first.ordinal + 4) % 4
 

@@ -187,10 +187,22 @@ class MahjongTileEntity(
         }
     }
 
+    // Relative coordinates preserve sub-block precision even near the world border.
+    // The source is visual only, never a tile code or a replacement for the server hitbox.
+    var flightStartedAt = 0L
+        private set
+    val flightOrigin get() = dataTracker[FLIGHT_ORIGIN]
+
+    fun beginFlight(exchange: Boolean) {
+        dataTracker.set(FLIGHT_ORIGIN, org.joml.Vector3f(
+            (x - gameBlockPos.x).toFloat(), if (exchange) 1f else 2f, (z - gameBlockPos.z).toFloat()))
+    }
+
     override fun onTrackedDataSet(data: TrackedData<*>) {
         super.onTrackedDataSet(data)
 
         // 確保在 FACING 更新時, boundingBox 馬上更新
+        if (data == FLIGHT_ORIGIN && world.isClient && age > 0) flightStartedAt = System.nanoTime()
         if (FACING == data) boundingBox = calculateBoundingBox()
 
         // 以下在所有 tracked 的資料改變的時候都會執行, 以便盡可能拿到最新與正確的 tile code
@@ -249,6 +261,7 @@ class MahjongTileEntity(
 
     override fun initDataTracker(builder: DataTracker.Builder) {
         super.initDataTracker(builder)
+        builder.add(FLIGHT_ORIGIN, org.joml.Vector3f())
         builder.add(CODE, MahjongTile.UNKNOWN.code)
         builder.add(OWNER_UUID, "")
         builder.add(GAME_PLAYERS, Json.encodeToString(mutableListOf<String>()))
@@ -285,6 +298,7 @@ class MahjongTileEntity(
         const val MAHJONG_TILE_DEPTH = 1f / 16 * 8 * MAHJONG_TILE_SCALE
         const val MAHJONG_TILE_SMALL_PADDING = 0.0025
 
+        private val FLIGHT_ORIGIN = DataTracker.registerData(MahjongTileEntity::class.java, TrackedDataHandlerRegistry.VECTOR3F)
         private val CODE: TrackedData<Int> =
             DataTracker.registerData(MahjongTileEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
 

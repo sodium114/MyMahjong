@@ -369,5 +369,6 @@
   "mymahjong.gui.table.net": "本局淨分",
   "mymahjong.gui.table.change": "變動",
   "mymahjong.gui.table.general": "一般",
-  "mymahjong.gui.table.reset": "重設"
+  "mymahjong.gui.table.reset": "重設",
+  "mymahjong.gui.sichuan_rule.rounds": "對局局數（每局輪莊）"
 }

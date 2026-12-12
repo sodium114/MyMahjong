@@ -10,6 +10,7 @@ import net.fabricmc.api.EnvType
 import net.fabricmc.api.Environment
 import sodium.mymahjong.MyMahjongClient
 import sodium.mymahjong.client.gui.screen.SichuanMeldScreen
+import sodium.mymahjong.client.gui.screen.SichuanVoidScreen
 import sodium.mymahjong.client.gui.screen.ScoreSettlementScreen
 import net.minecraft.network.RegistryByteBuf
 import net.minecraft.network.codec.PacketCodec
@@ -40,6 +41,13 @@ object SichuanGamePayloadListener : CustomPayloadListener<SichuanGamePayload> {
                 client.setScreen(ScoreSettlementScreen(result))
                 return@execute
             }
+            val choosing = client.currentScreen as? SichuanVoidScreen
+            if (view.await == SichuanAwait.VOID && view.deadlineMs > 0) {
+                if (choosing?.tablePos != payload.pos || choosing.token != view.meldToken)
+                    client.setScreen(SichuanVoidScreen(payload.pos, view.meldToken, view))
+                return@execute
+            }
+            if (choosing?.tablePos == payload.pos) client.setScreen(null)
             val current = client.currentScreen as? SichuanMeldScreen
             if ((view.await == SichuanAwait.MELD || view.await == SichuanAwait.TSUMO || view.await == SichuanAwait.RON) && view.meldChoices.isNotEmpty() && view.deadlineMs > 0) {
                 if (current?.matches(payload.pos, view.meldToken) != true) {
@@ -71,8 +79,11 @@ object SichuanGamePayloadListener : CustomPayloadListener<SichuanGamePayload> {
             }
             SichuanGameBehavior.EXCHANGE ->
                 game.submitAction(seatIndex, SichuanAwait.EXCHANGE, extraData)
-            SichuanGameBehavior.VOID ->
-                game.submitAction(seatIndex, SichuanAwait.VOID, extraData)
+            SichuanGameBehavior.VOID -> {
+                val token = extraData.substringBefore(':').toLongOrNull() ?: return
+                if (game.awaitingOf(seatIndex) == SichuanAwait.VOID)
+                    game.submitChatAction(player, token, extraData.substringAfter(':', ""))
+            }
             SichuanGameBehavior.DISCARD ->
                 game.submitAction(seatIndex, SichuanAwait.DISCARD, extraData)
             SichuanGameBehavior.TSUMO ->

@@ -71,6 +71,7 @@ class SichuanRuleScreen(
                 { editing.flowerPigPenalty = it }, { Text.literal(it.toString()) }),
             toggle("refund_unready", { editing.refundUnreadyKan }, { editing.refundUnreadyKan = it }),
             toggle("refund_on_ron", { editing.refundKanOnRon }, { editing.refundKanOnRon = it }),
+            options("rounds", SichuanRule.ROUND_OPTIONS, { editing.rounds }, { editing.rounds = it }, { Text.literal(it.toString()) }),
         ),
     )
 
@@ -128,7 +129,7 @@ class SichuanRuleScreen(
                 left + 12, top + panelHeight - 21, panelWidth - 162, MahjongTableUi.MUTED)
         }
         if (page == 2) {
-            MahjongTableUi.text(context, textRenderer, text("not_ready"), left + 14, rowTop(3) + 4,
+            MahjongTableUi.text(context, textRenderer, text("not_ready"), left + 14, rowTop(4) + 4,
                 panelWidth - 28, MahjongTableUi.MUTED)
         }
     }

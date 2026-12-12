@@ -369,5 +369,6 @@
   "mymahjong.gui.table.net": "収支",
   "mymahjong.gui.table.change": "増減",
   "mymahjong.gui.table.general": "一般",
-  "mymahjong.gui.table.reset": "リセット"
+  "mymahjong.gui.table.reset": "リセット",
+  "mymahjong.gui.sichuan_rule.rounds": "局数（毎局親交代）"
 }

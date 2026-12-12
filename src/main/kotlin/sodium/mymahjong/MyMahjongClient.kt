@@ -53,6 +53,7 @@ object MyMahjongClient : ClientModInitializer {
         private set
 
     private var countdownWorld: ClientWorld? = null
+    private var currentView = SichuanView()
     private var countdownDeadline = 0L
     private var countdownLabel = ""
     private var selectedTileIds = emptySet<Int>()
@@ -65,9 +66,10 @@ object MyMahjongClient : ClientModInitializer {
     fun updateSichuanCountdown(world: ClientWorld, view: SichuanView) {
         countdownWorld = if (view.deadlineMs > 0) world else null
         countdownDeadline = System.nanoTime() + view.deadlineMs * 1_000_000
+        currentView = view
         selectedTileIds = view.selectedTileIds.toSet()
         countdownLabel = when (view.await) {
-            SichuanAwait.EXCHANGE -> "换三张"
+            SichuanAwait.EXCHANGE -> "换三张 · ${selectedTileIds.size}/3"
             SichuanAwait.VOID -> "定缺"
             SichuanAwait.DISCARD -> "右键手牌出牌"
             SichuanAwait.TSUMO, SichuanAwait.RON -> "胡牌确认"
@@ -132,6 +134,27 @@ object MyMahjongClient : ClientModInitializer {
         // HUD
         HudRenderCallback.EVENT.register { context, _ ->
             val client = MinecraftClient.getInstance()
+            if (client.currentScreen == null && !client.options.hudHidden && config.tileHints.displayHud) {
+                val target = (client.crosshairTarget as? net.minecraft.util.hit.EntityHitResult)?.entity
+                if (target is sodium.mymahjong.entity.MahjongTileEntity && target.isSpawnedByGame &&
+                    target.ownerUUID == client.player?.uuidAsString &&
+                    target.inGameTilePosition == sodium.mymahjong.entity.TilePosition.HAND &&
+                    target.mahjongTile != sodium.mymahjong.game.mahjong.riichi.model.MahjongTile.UNKNOWN) {
+                    val waits = if (countdownWorld === client.world && countdownDeadline > System.nanoTime())
+                        currentView.waits[target.code].orEmpty() else emptyList()
+                    val preview = if (waits.isEmpty()) target.mahjongTile.toText() else Text.literal(
+                        "打${target.mahjongTile.toText().string} · 最高${waits.maxOf { it.fan }}番 · 听 " +
+                            waits.joinToString("  ") { "${sodium.mymahjong.game.mahjong.sichuan.SichuanTiles.display(it.tile)}×${it.unseen}" })
+                    val lines = client.textRenderer.wrapLines(preview, context.scaledWindowWidth - 40)
+                    lines.forEachIndexed { i, line ->
+                        val cx = context.scaledWindowWidth / 2
+                        val top = context.scaledWindowHeight / 2 - 23 - (lines.lastIndex - i) * 12
+                        val half = client.textRenderer.getWidth(line) / 2
+                        context.fill(cx - half - 4, top - 2, cx + half + 4, top + 10, 0xDD23383A.toInt())
+                        context.drawText(client.textRenderer, line, cx - half, top, 0xFFFFDF92.toInt(), false)
+                    }
+                }
+            }
             if (countdownWorld == null || countdownWorld !== client.world || client.options.hudHidden) return@register
             val remaining = countdownDeadline - System.nanoTime()
             if (remaining <= 0) return@register

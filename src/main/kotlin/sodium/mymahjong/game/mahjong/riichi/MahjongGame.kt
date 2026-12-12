@@ -79,6 +79,17 @@ class MahjongGame(
      * */
     private val board = MahjongBoard(this)
 
+    @Volatile var actingSide = -1
+        private set
+    val liveTiles get() = if (actingSide >= 0) board.wall.size else -1
+
+    private fun markTurn(player: MahjongPlayerBase) {
+        val index = seat.indexOf(player)
+        if (index < 0) return
+        actingSide = physicalSide(index)
+        syncMahjongTable()
+    }
+
     private var layout: TableSeats? = null
     fun physicalSide(index: Int) = layout?.side(index) ?: index
     fun logicalSeat(side: Int) = layout?.seat(side) ?: side
@@ -258,6 +269,7 @@ class MahjongGame(
         }
         jobRound?.cancel()
         jobRound = CoroutineScope(Dispatchers.IO).launch(handler) {
+            actingSide = -1
             clearStuffs(clearRiichiSticks = clearRiichiSticks)
             showRoundsTitle()
             syncMahjongTable() //每個 Round 開始時同步
@@ -304,6 +316,7 @@ class MahjongGame(
                                 player.drawTile(it)
                                 board.sortHands(player = player, lastTile = it) //指定最後一張牌, 否則摸的牌會被整理進去
                             }
+                    markTurn(player)
                     drewTile = true //已經拿過牌了
                     if (player is MahjongBot) delayOnServer(500) //如果這是機器人, 摸牌後會等待 500 毫秒再執行動作
 
@@ -376,6 +389,7 @@ class MahjongGame(
                                     }
                                 }
                                 val rinshanTile = board.drawRinshanTile(player = player) //摸嶺上牌
+                                markTurn(player)
                                 board.sortHands(player = player, lastTile = rinshanTile) //整理並指定最後一張牌為摸到的嶺上牌
                                 //判斷嶺上開花
                                 val rinshanKaihoh = player.canWin(
@@ -413,6 +427,7 @@ class MahjongGame(
                         timeoutTile = finalRinshanTile ?: lastTile
                     }
                 } else {  // 這次動作不需要拿牌
+                    markTurn(player)
                     drewTile = false //這次沒有拿牌
                     drawTile = true //下次要拿牌
                 }
@@ -529,6 +544,7 @@ class MahjongGame(
                             }
                             board.sortFuuro(player = canMinKanOrPonPlayer) //整理副露顯示
                             val rinshanTile = board.drawRinshanTile(player = canMinKanOrPonPlayer) //摸嶺上牌
+                            markTurn(canMinKanOrPonPlayer)
 
                             //整理並指定最後一張牌為摸到的嶺上牌
                             board.sortHands(player = canMinKanOrPonPlayer, lastTile = rinshanTile)
@@ -708,6 +724,8 @@ class MahjongGame(
                 }
             }
 
+            actingSide = -1
+            syncMahjongTable()
             // 如果是流局的話
             if (roundExhaustiveDraw != null) {
                 dealerRemaining = if (roundExhaustiveDraw == ExhaustiveDraw.NORMAL) { //正常流局
@@ -1394,6 +1412,7 @@ class MahjongGame(
     override fun end(sync: Boolean) {
         //結束遊戲
         status = GameStatus.WAITING
+        actingSide = -1
         jobWaitForStart?.cancel()
         jobRound?.cancel()
         seat.clear()

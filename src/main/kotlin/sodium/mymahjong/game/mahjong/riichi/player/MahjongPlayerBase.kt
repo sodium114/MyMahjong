@@ -1013,6 +1013,7 @@ abstract class MahjongPlayerBase : GamePlayer {
      * */
     fun discardTile(tile: MahjongTile): MahjongTileEntity? =
         hands.findLast { it.mahjongTile == tile }?.also {
+            it.beginFlight(exchange = false)
             hands -= it
             it.facing = TileFacing.UP
             it.inGameTilePosition = TilePosition.OTHER

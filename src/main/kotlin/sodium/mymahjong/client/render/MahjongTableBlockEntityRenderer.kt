@@ -61,8 +61,12 @@ class MahjongTableBlockEntityRenderer(
             }
             val windIndex = (dealerSeatIndex - index).let { if (it >= 0) 4 - it else -it } % 4
             buildList {
-                this += Wind.entries[windIndex].toText()
-                this += Text.of(blockEntity.points[index].toString())
+                val status = blockEntity.seatStatus[index]
+                this += Wind.entries[windIndex].toText().copy().also {
+                    if (status.isNotEmpty()) it.append(" · $status")
+                }
+                val marker = if (index == blockEntity.actingSide) "▶ " else ""
+                this += Text.of(marker + blockEntity.points[index])
                 reverse()
                 forEachIndexed { index1, text ->
                     RenderHelper.renderLabel(
@@ -72,7 +76,7 @@ class MahjongTableBlockEntityRenderer(
                         offsetY = 1.0 + (bPos.y - blockPos.y) + WIND_PADDING + (LABEL_INTERVAL * index1),
                         offsetZ = 0.5 + (bPos.z - blockPos.z),
                         text = text,
-                        color = if (stringUUID == dealer) 0xEEB24F else Color.WHITE.toRgb(), //東風的顏色會不一樣
+                        color = if (index == blockEntity.actingSide) 0x83DBAF else if (stringUUID == dealer) 0xEEB24F else Color.WHITE.toRgb(), //東風的顏色會不一樣
                         light = RenderHelper.getLightLevel(blockEntity.world!!, blockEntity.pos.up()),
                         vertexConsumers = vertexConsumers
                     )
@@ -103,7 +107,22 @@ class MahjongTableBlockEntityRenderer(
             } else { //在遊戲中才顯示
                 val round = blockEntity.round
                 val windText = round.wind.toText()
-                this += Text.translatable("$MOD_ID.game.round.title", windText, round.round + 1) //ex: 東 4 局
+                val title = if (blockEntity.mode == sodium.mymahjong.game.GameMode.SICHUAN)
+                    Text.literal("第 ${blockEntity.handNumber} / ${blockEntity.handLimit} 局")
+                else Text.translatable("$MOD_ID.game.round.title", windText, round.round + 1)
+                if (blockEntity.liveTiles >= 0) title.append(" · 余 ${blockEntity.liveTiles} 张")
+                this += title
+                val active = blockEntity.actingSide
+                if (active in 0..3) {
+                    val id = blockEntity.seat[active]
+                    val i = blockEntity.players.indexOf(id)
+                    val dealer = blockEntity.seat.indexOf(blockEntity.dealer)
+                    if (i >= 0 && dealer >= 0) {
+                        val name = if (blockEntity.bots[i]) Text.translatable("entity.$MOD_ID.mahjong_bot").string
+                            else blockEntity.playerEntityNames[i].take(16)
+                        this += Wind.entries[(active - dealer + 4) % 4].toText().copy().append(" · $name")
+                    }
+                }
             }
             reverse()
             forEachIndexed { index, text -> //渲染文字

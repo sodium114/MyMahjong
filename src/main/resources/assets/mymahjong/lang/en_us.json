@@ -369,5 +369,6 @@
   "mymahjong.gui.table.net": "Net score",
   "mymahjong.gui.table.change": "Change",
   "mymahjong.gui.table.general": "General",
-  "mymahjong.gui.table.reset": "Reset"
+  "mymahjong.gui.table.reset": "Reset",
+  "mymahjong.gui.sichuan_rule.rounds": "Hands (rotate dealer)"
 }

@@ -11,6 +11,7 @@ import sodium.mymahjong.client.gui.screen.MahjongTableUi as UI
 
 class ScoreSettlementScreen private constructor(
     title: Text, private val rows: List<Row>, private val details: List<String>?,
+    private val match: SichuanSettlement? = null,
 ) : MahjongTableScreen(title) {
     private data class Row(val name: String, val uuid: String, val bot: Int?, val points: Int,
                            val change: String, val arrow: String, val seat: Int = -1, val status: String = "")
@@ -27,9 +28,15 @@ class ScoreSettlementScreen private constructor(
     constructor(result: SichuanSettlement) : this(
         Text.translatable("$MOD_ID.game.mode.sichuan").append(" · ").append(
             Text.translatable(if (result.draw) "$MOD_ID.game.exhaustive_draw.normal" else "$MOD_ID.game.game_over")),
-        result.ranked.map { Row(it.name, it.uuid, it.botCode, it.points, "", "", it.seat, it.status) },
-        result.details
+        result.ranked.map { Row(it.name, it.uuid, it.botCode, it.total, it.points.toString(), "", it.seat, it.status) },
+        result.details, result
     )
+
+    private val multi = (match?.limit ?: 1) > 1
+    private val nextAt = match?.nextInSeconds?.takeIf { it > 0 }?.let { System.nanoTime() + it * 1_000_000_000L }
+    override fun tick() {
+        if (nextAt != null && System.nanoTime() >= nextAt) close()
+    }
 
     private val w get() = minOf(width - 16, 366)
     private val h get() = minOf(height - 12, 202)
@@ -60,7 +67,12 @@ class ScoreSettlementScreen private constructor(
     override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         UI.panel(context, x, y, w, h)
         val right = x + w - 16
-        label(context, title.string, x + 12, y + 12, w - 153, UI.GOLD)
+        val heading = if (multi && match != null) {
+            val next = nextAt?.let { ((it - System.nanoTime()).coerceAtLeast(0) + 999_999_999) / 1_000_000_000 }
+            val phase = if (match.draw) "流局" else "结算"
+            "第 ${match.round}/${match.limit} 局 · $phase" + if (next != null) " · $next 秒后轮庄" else " · 最终"
+        } else title.string
+        label(context, heading, x + 12, y + 12, w - if (multi) 113 else 153, UI.GOLD)
         if (page >= 0) {
             rightLabel(context, tr("details").string, right, y + 12, UI.JADE)
             lines.drop(page * perPage).take(perPage).forEachIndexed { i, line ->
@@ -76,6 +88,9 @@ class ScoreSettlementScreen private constructor(
             rightLabel(context, Text.translatable("$MOD_ID.game.score").string, right - 73, y + 12, UI.MUTED)
             rightLabel(context, tr("change").string, right - 13, y + 12, UI.MUTED)
             label(context, "${ScoreSettleHandler.time}s", x + 13, y + h - 22, 65, UI.GOLD)
+        } else if (multi) {
+            rightLabel(context, "本局", right - 48, y + 12, UI.MUTED)
+            rightLabel(context, "累计", right, y + 12, UI.GOLD)
         } else rightLabel(context, tr("net").string, right, y + 12, UI.MUTED)
         val step = (h - 57) / 4
         rows.forEachIndexed { i, row ->
@@ -94,8 +109,14 @@ class ScoreSettlementScreen private constructor(
             }
             if (details != null) {
                 label(context, Wind.entries.getOrNull(row.seat)?.toText()?.string.orEmpty(), x + 56, mid - 4, 17, UI.GOLD)
-                label(context, name, x + 75, mid - 4, w - 238, if (me) UI.JADE else UI.TEXT)
-                label(context, row.status, right - 139, mid - 4, 88, UI.MUTED)
+                val space = w - if (multi) 190 else 148
+                label(context, name, x + 75, mid - 10, space, if (me) UI.JADE else UI.TEXT)
+                label(context, row.status, x + 75, mid + 1, space, UI.MUTED)
+                if (multi) {
+                    val delta = row.change.toInt()
+                    rightLabel(context, (if (delta > 0) "+" else "") + delta, right - 48, mid - 4,
+                        if (delta > 0) UI.JADE else if (delta < 0) UI.RED else UI.MUTED)
+                }
                 rightLabel(context, (if (row.points > 0) "+" else "") + row.points, right, mid - 4, color)
             } else {
                 label(context, name, x + 57, mid - 4, w - 201, if (me) UI.JADE else UI.TEXT)

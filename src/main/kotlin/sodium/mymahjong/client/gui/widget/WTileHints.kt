@@ -92,7 +92,7 @@ class WTileHints(
             val isFacingHorizontal = mahjongTileEntity.facing == TileFacing.HORIZONTAL
 
             // 是牌的主人, 且牌是面向水平的, 且牌有改變或者沒有計算過 machi
-            if (isOwner && isFacingHorizontal && (it.tile != mahjongTile || (machiOfTarget == null && machiOfTargetItems == null))) {
+            if (mahjongTable?.mode == sodium.mymahjong.game.GameMode.RIICHI && isOwner && isFacingHorizontal && (it.tile != mahjongTile || (machiOfTarget == null && machiOfTargetItems == null))) {
                 //傳送數據包請求 machi 列表
                 sendPayloadToServer(
                     payload = MahjongGamePayload(

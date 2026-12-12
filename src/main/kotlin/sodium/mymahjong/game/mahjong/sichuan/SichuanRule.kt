@@ -74,6 +74,7 @@ data class SichuanRule(
     var enableDiHu: Boolean = true,
 
     var discardSeconds: Int = 20,
+    var rounds: Int = 1,
     /** Null preserves the old shared amount until separately edited. */
     var directKanPay: Int? = null,
     var refundUnreadyKan: Boolean = true,
@@ -104,7 +105,7 @@ data class SichuanRule(
     fun isValid(): Boolean =
         basePoints in MIN_BASE_POINTS..MAX_BASE_POINTS && fanCap in 0..MAX_FAN_CAP &&
             anGangPay >= 0 && mingGangPay >= 0 && flowerPigPenalty >= 0 &&
-            (directKanPay == null || directKanPay!! >= 0) && discardSeconds in 10..60
+            (directKanPay == null || directKanPay!! >= 0) && discardSeconds in 10..60 && rounds in ROUND_OPTIONS
 
     fun toJsonString(): String = Json.encodeToString(serializer(), this)
 
@@ -112,6 +113,7 @@ data class SichuanRule(
         const val MIN_BASE_POINTS = 1
         const val MAX_BASE_POINTS = 100
         const val MAX_FAN_CAP = 6
+        val ROUND_OPTIONS = listOf(1, 4, 8)
         val DISCARD_SECONDS_OPTIONS = listOf(10, 15, 20, 30, 45, 60)
 
         // Save files from earlier versions can still include the obsolete fixed penalty.

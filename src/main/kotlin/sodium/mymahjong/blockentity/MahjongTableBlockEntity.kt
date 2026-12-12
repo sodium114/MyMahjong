@@ -63,6 +63,11 @@ class MahjongTableBlockEntity(
     var playing = false
     var round = MahjongRound() //當前的回合
     var seat = arrayListOf("", "", "", "") //座位上的玩家的 stringUUID, 按照遊戲開始的座位順序編排
+    var liveTiles = -1
+    var actingSide = -1
+    var handNumber = 1
+    var handLimit = 1
+    val seatStatus = Array(4) { "" }
     var dealer = "" //莊家的 stringUUID
     var points = arrayListOf(0, 0, 0, 0) //玩家的點數, 排列順序比照 seat
 
@@ -103,9 +108,14 @@ class MahjongTableBlockEntity(
                 playerEntityNames[it] = getString("PlayerEntityName$it")
                 bots[it] = getBoolean("Bot$it")
                 ready[it] = getBoolean("PlayerReady$it")
+                seatStatus[it] = getString("Status$it")
                 seat[it] = getString("Seat$it")
                 points[it] = getInt("Point$it")
             }
+            liveTiles = if (contains("LiveTiles")) getInt("LiveTiles") else -1
+            actingSide = if (contains("ActingSide")) getInt("ActingSide") else -1
+            handNumber = getInt("HandNumber").coerceAtLeast(1)
+            handLimit = getInt("HandLimit").coerceAtLeast(1)
             dealer = getString("Dealer")
             rule = MahjongRule.fromJsonString(getString("Rule"))
             sichuanRule = SichuanRule.fromJsonString(getString("SichuanRule"))
@@ -135,9 +145,14 @@ class MahjongTableBlockEntity(
                     putString("PlayerEntityName$it", playerEntityNames[it])
                     putBoolean("Bot$it", bots[it])
                     putBoolean("PlayerReady$it", ready[it])
+                    putString("Status$it", seatStatus[it])
                     putString("Seat$it", seat[it])
                     putInt("Point$it", points[it])
                 }
+                putInt("LiveTiles", liveTiles)
+                putInt("ActingSide", actingSide)
+                putInt("HandNumber", handNumber)
+                putInt("HandLimit", handLimit)
                 putString("Dealer", dealer)
                 putString("Rule", rule.toJsonString())
                 putString("SichuanRule", sichuanRule.toJsonString())

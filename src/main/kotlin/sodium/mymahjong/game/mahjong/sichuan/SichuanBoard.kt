@@ -33,6 +33,15 @@ class SichuanBoard(val game: SichuanMahjongGame) {
     private data class DisplayMeld(val tiles: MutableList<MahjongTileEntity>, val concealed: Boolean)
     private val melds = List(4) { mutableListOf<DisplayMeld>() }
 
+    fun publicTilesFor(viewer: Int): List<Int> = buildList {
+        discards.forEach { river -> river.forEach { add(it.code) } }
+        melds.forEachIndexed { owner, groups ->
+            if (owner != viewer) groups.forEach { group ->
+                group.tiles.filter { it.inGameTilePosition == TilePosition.OTHER }.forEach { add(it.code) }
+            }
+        }
+    }
+
     private val center: Vec3d get() = game.tableCenterPos
 
     // ─────────────────────────────────────── 生成與清除
@@ -187,6 +196,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
     fun discardTile(seat: Int, tile: MahjongTileEntity) {
         check(game.world.server.isOnThread) { "四川牌桌只能在伺服器主線程更新" }
         check(hands[seat].remove(tile)) { "棄牌不在該座位手牌中" }
+        tile.beginFlight(exchange = false)
         tile.ownerUUID = ""
         tile.inGameTilePosition = TilePosition.OTHER
         discards[seat] += tile

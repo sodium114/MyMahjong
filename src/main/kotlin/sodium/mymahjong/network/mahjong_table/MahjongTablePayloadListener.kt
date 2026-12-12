@@ -303,10 +303,13 @@ object MahjongTablePayloadListener : CustomPayloadListener<MahjongTablePayload> 
                     this.playerEntityNames[i] = it.players.getOrNull(i)?.entity?.name?.string ?: ""
                     this.bots[i] = it.players.getOrNull(i) is MahjongBot
                     this.ready[i] = it.players.getOrNull(i)?.ready ?: false
+                    this.seatStatus[i] = ""
                     val seated = it.seat.getOrNull(it.logicalSeat(i))
                     this.seat[i] = seated?.uuid ?: ""
                     this.points[i] = seated?.points ?: 0
                 }
+                this.actingSide = it.actingSide
+                this.liveTiles = it.liveTiles
                 this.rule = it.rule
                 this.playing = it.status == GameStatus.PLAYING
                 this.round = it.round

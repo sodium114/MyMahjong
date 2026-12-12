@@ -95,6 +95,7 @@ data class SichuanView(
     val selectedTileIds: List<Int> = emptyList(),
     val meldToken: Long = 0,
     val meldChoices: Map<String, String> = emptyMap(),
+    val waits: Map<Int, List<sodium.mymahjong.game.mahjong.sichuan.WaitPreview>> = emptyMap(),
     val settlement: SichuanSettlement? = null,
     val choiceTiles: Map<String, Int> = emptyMap(),
 ) {
@@ -145,12 +146,15 @@ data class SichuanSettlement(
     val draw: Boolean,
     val seats: List<SichuanResultSeat>,
     val details: List<String>,
+    val round: Int = 1,
+    val limit: Int = 1,
+    val nextInSeconds: Int = 0,
 ) {
-    val ranked get() = seats.sortedByDescending { it.points }
+    val ranked get() = seats.sortedByDescending { it.total }
 }
 
 @Serializable
 data class SichuanResultSeat(
     val seat: Int, val name: String, val uuid: String, val botCode: Int?,
-    val points: Int, val status: String,
+    val points: Int, val status: String, val total: Int = points,
 )

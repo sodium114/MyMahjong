@@ -71,6 +71,7 @@ class SichuanMahjongGame(
     private val TSUMO_TIMEOUT_MS = 10_000L
     private var actionDeadlineNanos = 0L
 
+    private var match = SichuanMatch(1)
     private var layout: TableSeats? = null
     fun physicalSide(index: Int) = layout?.side(index) ?: index
     fun logicalSeat(side: Int) = layout?.seat(side) ?: side
@@ -156,26 +157,31 @@ class SichuanMahjongGame(
     private fun startRound(scenario: SichuanScenario?) = onServer {
         if (status != GameStatus.WAITING || jobRound != null || players.size != 4) return@onServer
         val plan = prepareSeats() ?: return@onServer
-        layout = plan
+        match = SichuanMatch(if (scenario == null) rule.rounds.takeIf { it in SichuanRule.ROUND_OPTIONS } ?: 1 else 1)
         val generation = ++roundGeneration
-        deltas.fill(0)
-        results.fill("")
-        ledger.clear()
-        state = null
         status = GameStatus.PLAYING
-        seat.clear()
-        seat += plan.order.map { players[it] }
         val round = CoroutineScope(serverDispatcher).launch(start = CoroutineStart.LAZY) {
             try {
-                board.clear()
-                seat.forEachIndexed { index, player ->
-                    player.seatIndex = index
-                    player.points = 0
-                    player.finished = false
-                }
-                syncMahjongTable()
-                delay(600)
-                runRound(scenario)
+                do {
+                    val rotated = plan.rotate(match.number - 1)
+                    layout = rotated
+                    board.clear()
+                    deltas.fill(0)
+                    results.fill("")
+                    ledger.clear()
+                    state = null
+                    turn = -1
+                    seat.clear()
+                    seat += rotated.order.map { players[it] }
+                    seat.forEachIndexed { index, player ->
+                        player.seatIndex = index
+                        player.points = match.total(player.uuid)
+                        player.finished = false
+                    }
+                    syncMahjongTable()
+                    delay(600)
+                    runRound(scenario)
+                } while (match.advance())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -195,6 +201,12 @@ class SichuanMahjongGame(
     // ─────────────────────────────────────── 等待玩家輸入
 
     /** 正在等哪個座位做決定；-1 表示沒有 */
+    private var turn = -1
+    // A private response window must not reveal who can claim a discard.
+    private val publicTurn get() = when (pendingKind) {
+        SichuanAwait.EXCHANGE, SichuanAwait.VOID -> pendingSeat
+        else -> turn
+    }
     private var pendingSeat: Int = -1
     private var pendingKind: SichuanAwait = SichuanAwait.NONE
     private var pendingData: String? = null
@@ -227,18 +239,9 @@ class SichuanMahjongGame(
 
     private fun promptAction(index: Int, kind: SichuanAwait, timeoutMs: Long) {
         val player = seat[index].entity as? ServerPlayerEntity ?: return
-        fun choice(label: String, data: String): Text = Text.literal(" [$label] ").formatted(Formatting.AQUA)
-            .styled { it.withClickEvent(net.minecraft.text.ClickEvent(
-                net.minecraft.text.ClickEvent.Action.RUN_COMMAND,
-                "/mymahjong action $actionToken $data"
-            )) }
         val message = when (kind) {
             SichuanAwait.EXCHANGE -> Text.literal("换三张：右键选择三张同门手牌，再次右键可取消。")
-            SichuanAwait.VOID -> Text.literal("请选择定缺：").also { text ->
-                SichuanSuit.entries.forEach { suit ->
-                    text.append(choice(listOf("万", "筒", "索")[suit.ordinal], suit.ordinal.toString()))
-                }
-            }
+            SichuanAwait.VOID -> return
             SichuanAwait.TSUMO, SichuanAwait.RON -> return
             SichuanAwait.DISCARD -> Text.literal("轮到你出牌：右键自己的桌上手牌，有缺门须先打缺门。")
             SichuanAwait.MELD -> return
@@ -259,6 +262,7 @@ class SichuanMahjongGame(
     private suspend fun awaitAction(seatIndex: Int, kind: SichuanAwait, timeoutMs: Long): String? {
         pendingSeat = seatIndex
         pendingKind = kind
+        syncMahjongTable()
         pendingData = null
         exchangeTiles.clear()
         actionToken++
@@ -274,6 +278,7 @@ class SichuanMahjongGame(
         pendingSeat = -1
         pendingKind = SichuanAwait.NONE
         pendingData = null
+        syncMahjongTable()
         broadcastView()
         return data
     }
@@ -363,8 +368,10 @@ class SichuanMahjongGame(
             phase = state.phase.name,
             mySeat = seatIndex,
             hand = hand,
+            waits = if (awaitingOf(seatIndex) == SichuanAwait.DISCARD)
+                state.hands[seatIndex].discardPreviews(board.publicTilesFor(seatIndex), rules) else emptyMap(),
             voidSuit = state.hands.getOrNull(seatIndex)?.voidSuit?.ordinal ?: -1,
-            currentSeat = pendingSeat,
+            currentSeat = publicTurn,
             wallCount = state.wall.size,
             activeSeats = state.activeSeats.toList().sorted(),
             winners = state.winners.toList(),
@@ -374,7 +381,7 @@ class SichuanMahjongGame(
             deadlineMs = remainingActionMs(),
             hint = if (seatIndex == pendingSeat) pendingKind.name else "",
             selectedTileIds = if (awaitingOf(seatIndex) == SichuanAwait.EXCHANGE) exchangeTiles.map { it.id } else emptyList(),
-            meldToken = if (seatIndex == pendingSeat && meldChoices.isNotEmpty()) actionToken else 0,
+            meldToken = if (seatIndex == pendingSeat) actionToken else 0,
             meldChoices = if (seatIndex == pendingSeat) meldChoices else emptyMap(),
             choiceTiles = if (seatIndex == pendingSeat) choiceTiles else emptyMap(),
         )
@@ -438,6 +445,7 @@ class SichuanMahjongGame(
         }
         exchangeTiles.clear()
         for (index in outgoing.indices) {
+            outgoing[index].forEach { it.beginFlight(exchange = true) }
             board.hands[index].removeAll(outgoing[index].toSet())
         }
         for (index in outgoing.indices) {
@@ -457,7 +465,7 @@ class SichuanMahjongGame(
                 player.sendMessage(Text.literal("[川麻调试] $roll 点，$directionName。送出给 ${seatName(direction.giveTo(index))}：${display(outgoing[index])}。来源：${seatName(source)}。牌墙 ${state.wall.size} 张。"), false)
             }
         }
-        delay(600)
+        delay(1800)
         // ── 定缺
         for (index in 0..3) {
             val suit = if (needsInput(index)) {
@@ -470,6 +478,7 @@ class SichuanMahjongGame(
             }
             if (suit != null) state.submitVoid(index, suit)
         }
+        syncMahjongTable()
         broadcast(Text.translatable("$MOD_ID.game.sichuan.message.void_chosen").formatted(Formatting.YELLOW))
         delay(600)
 
@@ -513,10 +522,12 @@ class SichuanMahjongGame(
         var drawNext = true
         var replacement = false
         while (state.winners.size < 3) {
+            turn = current
             val player = seat[current]
             if (drawNext) {
                 val tile = state.draw(current, replacement) ?: break
                 checkNotNull(board.drawTo(current, tile, replacement)) { "四川牌墙不同步" }
+                syncMahjongTable()
                 val context = state.baseWinContext(current, rule).copy(
                     gangShangHua = replacement,
                     haiDiLaoYue = state.wall.isEmpty(),
@@ -563,6 +574,7 @@ class SichuanMahjongGame(
                 }
             }
 
+            if (!drawNext) syncMahjongTable()
             // 出牌：真人等玩家點牌，機器人用策略；超時或非法一律策略代打，不會卡住
             selectedDiscard = null
             val discardIndex = if (needsInput(current)) {
@@ -581,6 +593,7 @@ class SichuanMahjongGame(
             checkNotNull(entity) { "四川手牌實體與規則狀態不同步" }
             check(state.discard(current, discardIndex)) { "四川出牌失敗" }
             board.discardTile(current, entity)
+            delay(250)
             playSound(pos = entity.blockPos, soundEvent = SoundEvents.BLOCK_BAMBOO_PLACE)
             SoundRegistry.discardVoice(entity.mahjongTile)?.let { playSound(pos = entity.blockPos, soundEvent = it) }
 
@@ -617,6 +630,7 @@ class SichuanMahjongGame(
         }
 
         // ── 結算：三家胡牌就正常結束；牌牆摸完則做流局結算（花豬、未聽牌罰則）
+        turn = -1
         applyDeltas(state.finishRound())
         state.drawDetails?.let { detail ->
             detail.flowerPigs.forEach { results[it] = "花猪" }
@@ -634,14 +648,16 @@ class SichuanMahjongGame(
                 announcePayment(payment.from, payment.to, payment.points, payment.reason)
             }
         }
-        seat.forEach { it.points = deltas[it.seatIndex.coerceIn(0, 3)] }
+        match.settle(seat.map { it.uuid }, deltas)
+        seat.forEach { it.points = match.total(it.uuid) }
+        val next = if (match.number < match.limit) 12 else 0
         broadcastView(SichuanSettlement(state.drawDetails != null, seat.mapIndexed { index, player ->
             SichuanResultSeat(index, player.displayName, player.uuid, (player.entity as? MahjongBotEntity)?.code,
-                deltas[index], results[index].ifEmpty { "未胡牌" })
-        }, ledger.toList()))
+                deltas[index], results[index].ifEmpty { "未胡牌" }, player.points)
+        }, ledger.toList(), match.number, match.limit, next))
         showResult()
         syncMahjongTable()
-        delay(3000)
+        delay(if (next > 0) next * 1000L else 3000L)
     }
 
     private suspend fun chooseMeld(
@@ -707,6 +723,7 @@ class SichuanMahjongGame(
     }
 
     private fun announceWin(index: Int, action: String, win: SichuanFanResult, payers: Set<Int>) {
+        syncMahjongTable()
         results[index] = "$action · ${win.cappedFan} 番"
         ledger += "${wind(index)} · $action · ${win.display()} · ${win.rawFan} 番（计 ${win.cappedFan} 番）"
         broadcast(Text.literal("${seatName(index)} $action · ${win.display()} · ${win.rawFan} 番（计 ${win.cappedFan} 番）· 底分 ${win.base}")
@@ -766,7 +783,7 @@ class SichuanMahjongGame(
     private fun applyDeltas(delta: IntArray) {
         for (i in 0..3) {
             deltas[i] += delta[i]
-            seat.getOrNull(i)?.points = deltas[i]
+            seat.getOrNull(i)?.let { it.points = match.liveScore(it.uuid, deltas[i]) }
         }
     }
 
@@ -855,8 +872,20 @@ class SichuanMahjongGame(
             blockEntity.ready[i] = player?.ready ?: false
             val logical = logicalSeat(i)
             blockEntity.seat[i] = seat.getOrNull(logical)?.uuid ?: ""
-            blockEntity.points[i] = deltas[logical]
+            blockEntity.points[i] = seat.getOrNull(logical)?.let { match.liveScore(it.uuid, deltas[logical]) } ?: 0
+            val round = state
+            val missing = round?.hands?.get(logical)?.voidSuit
+            blockEntity.seatStatus[i] = when {
+                round == null || missing == null || round.hands.any { it.voidSuit == null } -> ""
+                logical in round.winners -> "缺${"万筒索"[missing.ordinal]} · 已胡"
+                else -> "缺${"万筒索"[missing.ordinal]}"
+            }
         }
+        val acting = publicTurn
+        blockEntity.actingSide = if (state != null && acting in 0..3) physicalSide(acting) else -1
+        blockEntity.liveTiles = state?.wall?.size ?: -1
+        blockEntity.handNumber = match.number
+        blockEntity.handLimit = match.limit
         blockEntity.dealer = seat.firstOrNull()?.uuid ?: ""
         blockEntity.playing = status == GameStatus.PLAYING
         blockEntity.markDirty()
