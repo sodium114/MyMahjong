@@ -1,5 +1,9 @@
 package sodium.mymahjong.game.mahjong.riichi
 
+import sodium.mymahjong.game.mahjong.BotPolicy
+
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.MOD_ID
 import sodium.mymahjong.game.TableSeats
 import sodium.mymahjong.game.botPosition
@@ -69,7 +73,7 @@ class MahjongGame(
     override val players = ArrayList<MahjongPlayerBase>(4)
 
     private val realPlayers: List<MahjongPlayer>
-        get() = players.filterIsInstance<MahjongPlayer>()
+        get() = players.filterIsInstance<MahjongPlayer>().filterNot { it.offline }
 
     private val botPlayers: List<MahjongBot>
         get() = players.filterIsInstance<MahjongBot>()
@@ -156,7 +160,7 @@ class MahjongGame(
      * 加入機器人到遊戲
      * */
     fun addBot() {
-        val bot = MahjongBot(world = world, pos = pos.botPosition(players.size), gamePos = pos)
+        val bot = MahjongBot(world, pos.botPosition(players.size), pos, BotPolicy.face(34, botPlayers.map { it.entity.code }))
         players += bot
     }
 
@@ -313,12 +317,13 @@ class MahjongGame(
                         else board.wall
                             .removeFirst() //如果不是莊家第一輪->從牌山拿第一張牌,並加入手牌
                             .also {
+                                it.beginFlight(Motion.DRAW)
                                 player.drawTile(it)
                                 board.sortHands(player = player, lastTile = it) //指定最後一張牌, 否則摸的牌會被整理進去
                             }
                     markTurn(player)
                     drewTile = true //已經拿過牌了
-                    if (player is MahjongBot) delayOnServer(500) //如果這是機器人, 摸牌後會等待 500 毫秒再執行動作
+                    if (player is MahjongBot || player is MahjongPlayer && player.offline) delayOnServer(500) //如果這是機器人, 摸牌後會等待 500 毫秒再執行動作
 
                     //判斷能不能自摸
                     val canWin = player.canWin(
@@ -459,6 +464,8 @@ class MahjongGame(
                 SoundRegistry.discardVoice(tileDiscarded.mahjongTile)?.let { voice ->
                     player.playSoundAtSeat(soundEvent = voice)
                 }
+                board.discards.lastOrNull()?.let { if (it.riverMark == 2) it.riverMark = 1 }
+                tileDiscarded.riverMark = 2
                 board.discards += tileDiscarded
                 board.sortDiscardedTilesForDisplay(player = player, openDoorPlayer = openDoorPlayer) //整理顯示用丟牌堆
                 board.sortHands(player = player)  //整理手牌
@@ -913,11 +920,7 @@ class MahjongGame(
                         + "\n§6" + scoreText + ":"
             )
             players.sortedByDescending { player -> player.points }.forEachIndexed { index, mjPlayer ->
-                val displayNameText = if (mjPlayer.isRealPlayer) {
-                    Text.literal(mjPlayer.displayName)
-                } else {
-                    Text.translatable("entity.$MOD_ID.mahjong_bot")
-                }.formatted(Formatting.AQUA)
+                val displayNameText = Text.literal(mjPlayer.displayName).formatted(Formatting.AQUA)
                 it.sendMessage(Text.literal("§7 - §e${index + 1}. ") + displayNameText + "  §c${mjPlayer.points}")
             }
             it.sendMessage(Text.of("§2------------------------------------------"))
@@ -1158,6 +1161,7 @@ class MahjongGame(
         isRinshanKaihoh: Boolean = false,
         tile: MahjongTileEntity,
     ) {
+        openHands()
         playSoundAtSeat(soundEvent = SoundRegistry.tsumo)
         val yakuSettlementList = mutableListOf<YakuSettlement>()
         val scoreList = mutableListOf<ScoreItem>()
@@ -1419,6 +1423,16 @@ class MahjongGame(
         clearStuffs()
         round = MahjongRound()
         realPlayers.forEach { it.gameOver() }
+        players.removeAll { it is MahjongPlayer && it.offline }
+        val host = realPlayers.firstOrNull()
+        if (host == null) {
+            botPlayers.forEach { it.entity.remove(Entity.RemovalReason.DISCARDED) }
+            players.clear()
+        } else {
+            players.remove(host)
+            players.add(0, host)
+            host.ready = true
+        }
         botPlayers.forEach { it.entity.leaveTableSeat() }
         layout = null
         if (sync) syncMahjongTable()  //結束遊戲要同步麻將桌
@@ -1446,10 +1460,24 @@ class MahjongGame(
     /**
      * 有任何玩家離開遊戲時結束遊戲, 向玩家顯示有人離開遊戲
      * */
+    fun reconnect(player: ServerPlayerEntity) {
+        if (!isPlaying || player.world !== world) return
+        val member = players.filterIsInstance<MahjongPlayer>()
+            .firstOrNull { it.offline && it.uuid == player.uuidAsString } ?: return
+        member.entity = player
+        member.offline = false
+        sendPayloadToPlayer(player, MahjongGamePayload(behavior = MahjongGameBehavior.GAME_START))
+        sendPayloadToPlayer(player, MahjongGamePayload(behavior = MahjongGameBehavior.AUTO_ARRANGE))
+        realPlayers.forEach { it.sendMessage(Text.literal("${member.name} 已重连，恢复本人操作。")) }
+        syncMahjongTable()
+    }
+
     override fun onPlayerDisconnect(player: ServerPlayerEntity) {
         if (isPlaying) {
-            showGameResult()
-            end(sync = false)
+            val member = getPlayer(player) as? MahjongPlayer ?: return
+            member.offline = true
+            realPlayers.forEach { it.sendMessage(Text.literal("${member.name} 已离线，暂由机器人托管。")) }
+            return
         }
         leave(player)
         val message = PREFIX + Text.translatable("$MOD_ID.game.message.player_left_game", player.displayName)

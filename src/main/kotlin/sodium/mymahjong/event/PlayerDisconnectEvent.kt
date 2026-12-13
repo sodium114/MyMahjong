@@ -1,22 +1,21 @@
 package sodium.mymahjong.event
 
+import net.minecraft.server.network.ServerPlayerEntity
 import sodium.mymahjong.game.GameManager
 import sodium.mymahjong.game.mahjong.riichi.MahjongGame
-import sodium.mymahjong.network.mahjong_table.MahjongTablePayloadListener
-import net.minecraft.server.network.ServerPlayerEntity
+import sodium.mymahjong.game.mahjong.sichuan.SichuanMahjongGame
 
-/**
- * 玩家登出事件,
- * 用來控制登出後對遊戲進行的處理
- * */
 fun onPlayerDisconnect(player: ServerPlayerEntity) {
-    if (!player.world.isClient && GameManager.isInAnyGame(player)) {
-        when (val game = GameManager.getGameBy(player) ?: return) {
-            is MahjongGame -> {
-                MahjongTablePayloadListener.syncBlockEntityWithGame(game = game) {
-                    onPlayerDisconnect(player)
-                }
-            }
+    GameManager.getGameBy(player)?.onPlayerDisconnect(player)
+}
+
+fun onPlayerReconnect(player: ServerPlayerEntity) {
+    if (GameManager.isInAnyGame(player)) return
+    for (game in GameManager.games) {
+        when (game) {
+            is MahjongGame -> game.reconnect(player)
+            is SichuanMahjongGame -> game.reconnect(player)
         }
+        if (GameManager.isInAnyGame(player)) return
     }
 }

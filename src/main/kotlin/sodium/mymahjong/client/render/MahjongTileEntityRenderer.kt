@@ -1,5 +1,7 @@
 package sodium.mymahjong.client.render
 
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.entity.MahjongTileEntity
 import sodium.mymahjong.entity.MahjongTileEntity.Companion.MAHJONG_TILE_DEPTH
 import sodium.mymahjong.entity.MahjongTileEntity.Companion.MAHJONG_TILE_HEIGHT
@@ -52,8 +54,14 @@ class MahjongTileEntityRenderer(
             push()
             val client = MinecraftClient.getInstance()
             val elapsed = (System.nanoTime() - entity.flightStartedAt) / 1_000_000.0
-            val exchange = entity.flightOrigin.y == 1f
-            val duration = if (exchange) 620.0 else 245.0
+            val motion = Motion.entries.getOrNull(entity.flightOrigin.y.toInt())
+            val exchange = motion == Motion.EXCHANGE
+            val duration = when (motion) {
+                Motion.EXCHANGE -> 620.0
+                Motion.REVEAL -> 370.0
+                Motion.MELD -> 310.0
+                else -> 245.0
+            }
             val moving = entity.flightStartedAt != 0L && elapsed in 0.0..duration
             val received = exchange && elapsed in duration..3400.0 && entity.ownerUUID == client.player?.uuidAsString &&
                 entity.inGameTilePosition == TilePosition.HAND
@@ -78,15 +86,28 @@ class MahjongTileEntityRenderer(
             multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-entity.yaw + 180))
             val facing = if (moving && exchange) TileFacing.DOWN else entity.facing
             val tilt = if (moving && !exchange) {
-                val t = (elapsed / duration * 1.4).coerceIn(0.0, 1.0)
-                (90 * t * t * (3 - 2 * t)).toFloat()
+                val t = (elapsed / duration).coerceIn(0.0, 1.0)
+                val start = if (motion == Motion.DRAW) -90f else 0f
+                (start + (facing.angleForDegreesQuaternionFromPositiveX - start) * t * t * (3 - 2 * t)).toFloat()
             } else facing.angleForDegreesQuaternionFromPositiveX
             multiply(RotationAxis.POSITIVE_X.rotationDegrees(tilt))
-            if (hover || received) {
+            val target = (client.crosshairTarget as? EntityHitResult)?.entity as? MahjongTileEntity
+            val latest = entity.riverMark == 2
+            val matching = entity.riverMark != 0 && client.currentScreen == null && target != null &&
+                target.gameBlockPos == entity.gameBlockPos && target.isSpawnedByGame &&
+                (target.riverMark != 0 || (target.inGameTilePosition == TilePosition.HAND &&
+                    target.ownerUUID == client.player?.uuidAsString)) &&
+                target.mahjongTile != MahjongTile.UNKNOWN && entity.mahjongTile != MahjongTile.UNKNOWN &&
+                target.mahjongTile.mahjong4jTile == entity.mahjongTile.mahjong4jTile
+            val highlight = hover || received || latest || matching
+            if (highlight) {
                 val half = MahjongTileEntity.MAHJONG_TILE_WIDTH / 2.0
                 val depth = MAHJONG_TILE_DEPTH / 2.0
                 WorldRenderer.drawBox(this, vertexConsumers.getBuffer(RenderLayer.getLines()),
-                    -half, 0.0, -depth, half, MAHJONG_TILE_HEIGHT.toDouble(), depth, if (hover) 1f else 0.33f, 0.9f, if (hover) 0.39f else 0.76f, 1f)
+                    -half, if (entity.riverMark != 0) -MAHJONG_TILE_HEIGHT / 2.0 else 0.0, -depth,
+                    half, if (entity.riverMark != 0) MAHJONG_TILE_HEIGHT / 2.0 else MAHJONG_TILE_HEIGHT.toDouble(), depth,
+                    if (hover || latest) 1f else 0.25f, if (latest) 0.72f else 0.95f,
+                    if (hover || latest) 0.25f else 0.95f, 1f)
             }
             var offsetY = 0.0
             var offsetZ = 0.0
@@ -107,7 +128,7 @@ class MahjongTileEntityRenderer(
                 offsetX = 0.0,
                 offsetY = offsetY,
                 offsetZ = offsetZ,
-                light = if (hover || selected || received) LightmapTextureManager.MAX_LIGHT_COORDINATE else light,
+                light = if (highlight || selected) LightmapTextureManager.MAX_LIGHT_COORDINATE else light,
                 vertexConsumer = vertexConsumers,
                 mode = ModelTransformationMode.HEAD
             )

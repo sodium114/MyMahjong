@@ -19,7 +19,7 @@ import net.minecraft.text.Text
  * 麻將玩家
  * */
 class MahjongPlayer(
-    override val entity: ServerPlayerEntity,
+    @Volatile override var entity: ServerPlayerEntity,
 ) : MahjongPlayerBase() {
 
     init {
@@ -42,7 +42,8 @@ class MahjongPlayer(
     /**
      * 取消等待 [waitingBehavior], 用在遊戲結束的時候, 避免遊戲結束卻還在倒數
      * */
-    var cancelWaitingBehavior = false
+    @Volatile var offline = false
+    @Volatile var cancelWaitingBehavior = false
 
     /**
      * 在發送數據包給玩家後,
@@ -50,7 +51,7 @@ class MahjongPlayer(
      * 後面的 [String] 是拿來裝額外資料的,
      * 只有玩家有, 機器人沒有
      * */
-    var behaviorResult: Pair<MahjongGameBehavior, String>? = null
+    @Volatile var behaviorResult: Pair<MahjongGameBehavior, String>? = null
 
     /**
      * 玩家不能丟的牌
@@ -72,6 +73,7 @@ class MahjongPlayer(
         cannotDiscardTiles: List<MahjongTile>,
         skippable: Boolean,
     ): MahjongTile {
+        if (offline) return super.askToDiscardTile(timeoutTile, cannotDiscardTiles, skippable)
         this.cannotDiscardTiles = cannotDiscardTiles
         return waitForBehaviorResult(
             behavior = MahjongGameBehavior.DISCARD,
@@ -302,12 +304,18 @@ class MahjongPlayer(
         skippable: Boolean = true,
         onResult: (MahjongGameBehavior, String) -> T,
     ): T {
+        fun automatic() = when (behavior) {
+            MahjongGameBehavior.RON, MahjongGameBehavior.TSUMO -> behavior to ""
+            else -> MahjongGameBehavior.SKIP to ""
+        }
+        if (offline) return automatic().let { onResult(it.first, it.second) }
+        val connection = entity
         this.waitingBehavior += waitingBehavior
         if (skippable) this.waitingBehavior += MahjongGameBehavior.SKIP
 
         // 發送請求
         sendPayloadToPlayer(
-            player = entity,
+            player = connection,
             payload = MahjongGamePayload(
                 behavior = behavior,
                 hands = hands,
@@ -326,7 +334,7 @@ class MahjongPlayer(
             interval = 0,  // 1000 ms 響應時間太慢, 看起來卡卡的, 這裡給 0 ,表示每個 tick 都執行一次
         ) {
             count++
-            if (cancelWaitingBehavior || behaviorResult != null || ((tBase + tExtra) <= 0 && count % 20 == 1)) {
+            if (offline || entity !== connection || cancelWaitingBehavior || behaviorResult != null || ((tBase + tExtra) <= 0 && count % 20 == 1)) {
                 completed = true
             } else if ((tBase + tExtra) > 0 && count % 20 == 1) {
                 sendPayloadToPlayer(
@@ -348,8 +356,8 @@ class MahjongPlayer(
         ServerScheduler.removeQueuedAction(action)
 
         // 傳兩個 null 過去表示倒數結束
-        sendPayloadToPlayer(
-            player = entity,
+        if (!offline && entity === connection) sendPayloadToPlayer(
+            player = connection,
             payload = MahjongGamePayload(
                 behavior = MahjongGameBehavior.COUNTDOWN_TIME,
                 extraData = Json.encodeToString<Pair<Int?, Int?>>(null to null)
@@ -358,7 +366,8 @@ class MahjongPlayer(
 
         val usedExtraTime = extraThinkingTime - tExtra //使用過的額外思考時間
         extraThinkingTime -= usedExtraTime //扣掉用掉的額外思考時間
-        val result = behaviorResult ?: (MahjongGameBehavior.SKIP to "")
+        val result = behaviorResult ?: if (offline || entity !== connection) automatic()
+            else MahjongGameBehavior.SKIP to ""
         behaviorResult = null //最後重置 behaviorResult
         this.waitingBehavior.clear() //重置等待中的動作
         return onResult.invoke(result.first, result.second)

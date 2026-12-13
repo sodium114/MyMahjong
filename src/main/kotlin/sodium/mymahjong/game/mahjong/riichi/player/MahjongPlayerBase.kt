@@ -1,5 +1,9 @@
 package sodium.mymahjong.game.mahjong.riichi.player
 
+import sodium.mymahjong.game.mahjong.BotPolicy
+
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.entity.*
 import sodium.mymahjong.game.GamePlayer
 import sodium.mymahjong.game.mahjong.riichi.model.*
@@ -151,6 +155,7 @@ abstract class MahjongPlayerBase : GamePlayer {
             Fuuro(mentsu = shuntsu, tileMjEntities = tileShuntsu, claimTarget = claimTarget, claimTile = mjTileEntity)
         hands -= tileShuntsu.toMutableList().also { it -= mjTileEntity }.toSet() //將吃的牌從手牌中去除
         target.discardedTilesForDisplay -= mjTileEntity
+        fuuro.tileMjEntities.forEach { it.beginFlight(Motion.MELD) }
         fuuroList += fuuro //添加到副露
     }
 
@@ -170,6 +175,7 @@ abstract class MahjongPlayerBase : GamePlayer {
             Fuuro(mentsu = kotsu, tileMjEntities = tilesForPon, claimTarget = claimTarget, claimTile = mjTileEntity)
         hands -= tilesForPon.toSet() //將碰的牌從手牌中去除
         target.discardedTilesForDisplay -= mjTileEntity
+        fuuro.tileMjEntities.forEach { it.beginFlight(Motion.MELD) }
         fuuroList += fuuro //添加到副露
     }
 
@@ -189,6 +195,7 @@ abstract class MahjongPlayerBase : GamePlayer {
             Fuuro(mentsu = kantsu, tileMjEntities = tilesForMinkan, claimTarget = claimTarget, claimTile = mjTileEntity)
         hands -= tilesForMinkan.toSet() //將明槓的牌從手牌中去除
         target.discardedTilesForDisplay -= mjTileEntity
+        fuuro.tileMjEntities.forEach { it.beginFlight(Motion.MELD) }
         fuuroList += fuuro //添加到副露
     }
 
@@ -207,6 +214,7 @@ abstract class MahjongPlayerBase : GamePlayer {
         )
         hands -= tilesForAnkan.toSet() //將暗槓的牌從手牌中去除
         discardedTilesForDisplay -= mjTileEntity
+        fuuro.tileMjEntities.forEach { it.beginFlight(Motion.MELD) }
         fuuroList += fuuro //添加到副露
     }
 
@@ -214,6 +222,7 @@ abstract class MahjongPlayerBase : GamePlayer {
      * 玩家加槓明槓
      * */
     fun kakan(mjTileEntity: MahjongTileEntity, onKakan: (MahjongPlayerBase) -> Unit = {}) {
+        mjTileEntity.beginFlight(Motion.MELD)
         onKakan.invoke(this)
         val minKotsu =
             fuuroList.find { mjTileEntity.mahjongTile in it.tileMjEntities.toMahjongTileList() && it.mentsu is Kotsu }
@@ -865,7 +874,14 @@ abstract class MahjongPlayerBase : GamePlayer {
         timeoutTile: MahjongTile,
         cannotDiscardTiles: List<MahjongTile>,
         skippable: Boolean,
-    ): MahjongTile = hands.findLast { it.mahjongTile !in cannotDiscardTiles }?.mahjongTile ?: timeoutTile
+    ): MahjongTile {
+        if (riichi || doubleRiichi) return timeoutTile
+        val counts = IntArray(34)
+        hands.forEach { counts[it.mahjong4jTile.code]++ }
+        return hands.map { it.mahjongTile }.filterNot { it in cannotDiscardTiles }
+            .minByOrNull { BotPolicy.keepScore(counts, it.mahjong4jTile.code) + if (it.isRed) 8 else 0 }
+            ?: timeoutTile
+    }
 
     /**
      * 詢問玩家 [tile] 是否要 吃
@@ -966,7 +982,9 @@ abstract class MahjongPlayerBase : GamePlayer {
      * */
     open suspend fun askToRiichi(
         tilePairsForRiichi: List<Pair<MahjongTile, List<MahjongTile>>> = this.tilePairsForRiichi,
-    ): MahjongTile? = null
+    ): MahjongTile? = tilePairsForRiichi.maxByOrNull { (_, waits) ->
+        waits.distinctBy { it.mahjong4jTile }.size
+    }?.first
 
     /**
      * 詢問玩家是否要 自摸
@@ -1013,7 +1031,7 @@ abstract class MahjongPlayerBase : GamePlayer {
      * */
     fun discardTile(tile: MahjongTile): MahjongTileEntity? =
         hands.findLast { it.mahjongTile == tile }?.also {
-            it.beginFlight(exchange = false)
+            it.beginFlight(Motion.DISCARD)
             hands -= it
             it.facing = TileFacing.UP
             it.inGameTilePosition = TilePosition.OTHER
@@ -1028,6 +1046,7 @@ abstract class MahjongPlayerBase : GamePlayer {
      * */
     fun openHands() {
         hands.forEach {
+            it.beginFlight(Motion.REVEAL)
             it.facing = TileFacing.UP
             it.inGameTilePosition = TilePosition.OTHER
         }

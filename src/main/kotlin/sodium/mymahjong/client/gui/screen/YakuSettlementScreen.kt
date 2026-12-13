@@ -23,7 +23,7 @@ class YakuSettlementScreen(private val settlements: List<YakuSettlement>) :
         val winner = settlements.getOrNull(selected) ?: return
         val tab = (w - 65) / settlements.size
         settlements.forEachIndexed { i, player ->
-            val name = if (player.isRealPlayer) player.displayName else Text.translatable("entity.$MOD_ID.mahjong_bot").string
+            val name = player.displayName
             tableButton(Text.literal(name), x + 10 + i * tab, y + 9, tab - 3, 19, i == selected) {
                 selected = i
                 page = 0

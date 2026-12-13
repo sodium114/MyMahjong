@@ -101,7 +101,7 @@ class ScoreSettlementScreen private constructor(
             if (me) context.fill(x + 10, top, x + 12, top + step - 3, UI.JADE)
             label(context, "${i + 1}.", x + 17, mid - 4, 15, if (i == 0) UI.GOLD else UI.MUTED)
             face(context, row.uuid, row.bot, x + 34, mid - 8)
-            val name = if (row.bot == null) row.name else Text.translatable("entity.$MOD_ID.mahjong_bot").string
+            val name = row.name
             val color = when ((if (details == null) row.change.toIntOrNull() ?: 0 else row.points).compareTo(0)) {
                 1 -> UI.JADE
                 -1 -> UI.RED

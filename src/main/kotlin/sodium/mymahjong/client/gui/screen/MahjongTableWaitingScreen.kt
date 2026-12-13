@@ -158,7 +158,7 @@ class MahjongTableWaitingScreen(
         }
         val name = when {
             !occupied -> Text.translatable("$MOD_ID.game.empty")
-            mahjongTable.bots[seat] -> Text.translatable("entity.$MOD_ID.mahjong_bot")
+            mahjongTable.bots[seat] -> Text.literal(mahjongTable.playerEntityNames[seat]).append(" · ").append(Text.translatable("entity.$MOD_ID.mahjong_bot"))
             else -> Text.literal(mahjongTable.playerEntityNames[seat])
         }
         val status = when {

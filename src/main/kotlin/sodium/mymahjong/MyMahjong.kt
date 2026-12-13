@@ -37,6 +37,7 @@ object MyMahjong : ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(ServerScheduler::tick)
         ServerLifecycleEvents.SERVER_STOPPING.register(ServerScheduler::onStopping)
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(::onPlayerChangedWorld)
+        ServerPlayConnectionEvents.JOIN.register { handler, _, _ -> sodium.mymahjong.event.onPlayerReconnect(handler.player) }
         ServerPlayConnectionEvents.DISCONNECT.register { handler, _ -> onPlayerDisconnect(handler.player) }
 
         // Packet

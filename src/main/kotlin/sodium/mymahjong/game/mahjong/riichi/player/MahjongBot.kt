@@ -19,10 +19,12 @@ class MahjongBot(
     val world: ServerWorld,
     pos: Vec3d,
     gamePos: BlockPos,
+    face: Int,
 ) : MahjongPlayerBase() {
 
     override val entity: MahjongBotEntity = MahjongBotEntity(world = world).apply {
-        code = MahjongTile.random().code //隨機決定外觀
+        code = face
+        customName = sodium.mymahjong.game.mahjong.riichi.model.MahjongTile.entries[face].toText()
         isSpawnedByGame = true
         gameBlockPos = gamePos
         isInvisible = true //先隱形, 等開始遊戲才解除隱形

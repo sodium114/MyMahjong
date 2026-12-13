@@ -1,5 +1,9 @@
 package sodium.mymahjong.game.mahjong.sichuan
 
+import sodium.mymahjong.game.mahjong.BotPolicy
+
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.MOD_ID
 import sodium.mymahjong.registry.SoundRegistry
 import sodium.mymahjong.game.TableSeats
@@ -110,7 +114,7 @@ class SichuanMahjongGame(
     // ─────────────────────────────────────── 入座與準備
 
     override fun join(player: ServerPlayerEntity) = onServer {
-        if (status != GameStatus.WAITING || players.any { it.entity == player }) return@onServer
+        if (status != GameStatus.WAITING || sodium.mymahjong.game.GameManager.isInAnyGame(player) || players.any { it.entity == player }) return@onServer
         if (players.size >= 4) return@onServer
         players += SichuanPlayer(entity = player).also { it.ready = players.isEmpty() }
     }
@@ -119,6 +123,19 @@ class SichuanMahjongGame(
         if (players.none { it.entity == player }) return@onServer
         if (status == GameStatus.PLAYING) end(sync = false)
         players.removeIf { it.entity == player }
+        restoreHost()
+    }
+
+    private fun restoreHost() {
+        val host = players.firstOrNull { !it.isBot }
+        if (host == null) {
+            players.forEach { it.entity.remove(Entity.RemovalReason.DISCARDED) }
+            players.clear()
+        } else {
+            players.remove(host)
+            players.add(0, host)
+            host.ready = true
+        }
     }
 
     override fun isHost(player: ServerPlayerEntity): Boolean =
@@ -127,7 +144,8 @@ class SichuanMahjongGame(
     /** 加入一個機器人（使用既有的機器人實體） */
     fun addBot() = onServer {
         if (status != GameStatus.WAITING || players.size >= 4) return@onServer
-        players += SichuanBot(world = world, pos = pos.botPosition(players.size), gamePos = pos)
+        val used = players.mapNotNull { (it.entity as? MahjongBotEntity)?.code }
+        players += SichuanBot(world, pos.botPosition(players.size), pos, BotPolicy.face(27, used))
     }
 
     fun readyOrNot(player: ServerPlayerEntity, ready: Boolean) = onServer {
@@ -251,7 +269,7 @@ class SichuanMahjongGame(
     }
 
     /** 真人玩家在等，機器人不用等 */
-    private fun needsInput(seatIndex: Int): Boolean = seat.getOrNull(seatIndex)?.isBot == false
+    private fun needsInput(seatIndex: Int): Boolean = seat.getOrNull(seatIndex)?.let { !it.isBot && !it.offline } == true
 
     /**
      * 等 [seatIndex] 送出 [kind] 這個動作；超過 [timeoutMs] 回傳 null（由呼叫端用策略代打）。
@@ -269,7 +287,7 @@ class SichuanMahjongGame(
         promptAction(seatIndex, kind, timeoutMs)
         actionDeadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
         broadcastView()
-        while (pendingData == null) {
+        while (pendingData == null && needsInput(seatIndex)) {
             val remaining = remainingActionMs()
             if (remaining == 0L) break
             delay(minOf(POLL_MS, remaining))
@@ -390,7 +408,7 @@ class SichuanMahjongGame(
     /** 把視圖送給每個真人玩家 */
     private fun broadcastView(settlement: SichuanSettlement? = null) {
         seat.forEachIndexed { index, player ->
-            if (player.isBot) return@forEachIndexed
+            if (player.isBot || player.offline) return@forEachIndexed
             val entity = player.entity as? ServerPlayerEntity ?: return@forEachIndexed
             sendPayloadToPlayer(
                 entity,
@@ -474,7 +492,7 @@ class SichuanMahjongGame(
         }
         exchangeTiles.clear()
         for (index in outgoing.indices) {
-            outgoing[index].forEach { it.beginFlight(exchange = true) }
+            outgoing[index].forEach { it.beginFlight(Motion.EXCHANGE) }
             board.hands[index].removeAll(outgoing[index].toSet())
         }
         for (index in outgoing.indices) {
@@ -567,6 +585,7 @@ class SichuanMahjongGame(
                     applyDeltas(state.registerWin(current, win.base, fromSeat = null))
                     playSound(soundEvent = SoundRegistry.tsumo)
                     announceWin(current, "自摸", win, payers)
+                    board.reveal(current)
                     player.finished = true
                     delay(700)
                     current = state.nextActiveSeat(current)
@@ -610,10 +629,10 @@ class SichuanMahjongGame(
                 awaitAction(current, SichuanAwait.DISCARD, rule.discardSeconds.coerceIn(10, 60) * 1000L)
                     ?.toIntOrNull()
                     ?.takeIf { canDiscard(current, it) }
-                    ?: SichuanAuto.decideDiscard(state.hands[current])
+                    ?: SichuanAuto.decideDiscard(state.hands[current], board.publicTilesFor(current), rules)
             } else {
                 delay(500)
-                SichuanAuto.decideDiscard(state.hands[current])
+                SichuanAuto.decideDiscard(state.hands[current], board.publicTilesFor(current), rules)
             }
             val entity = selectedDiscard ?: board.hands[current].firstOrNull {
                 it.code == MahjongTile.entries[discardIndex].code
@@ -698,7 +717,8 @@ class SichuanMahjongGame(
         choiceTiles = if (tile != null) choices.mapValues { tile } else
             choices.keys.mapNotNull { key -> key.toIntOrNull()?.let { key to it } }.toMap()
         return try {
-            awaitAction(index, kind, TSUMO_TIMEOUT_MS)?.takeIf { it in choices }
+            val answer = awaitAction(index, kind, TSUMO_TIMEOUT_MS)
+            if (answer == null && seat[index].offline) choices.keys.first() else answer?.takeIf { it in choices }
         } finally {
             meldChoices = emptyMap()
             choiceTiles = emptyMap()
@@ -745,6 +765,7 @@ class SichuanMahjongGame(
         applyDeltas(state.registerMultiWin(winners.map { (index, win) -> index to win.base }, fromSeat = from))
         playSound(soundEvent = if (robbedKan) SoundRegistry.robKan else SoundRegistry.ron)
         winners.forEach { (index, win) ->
+            board.reveal(index)
             seat[index].finished = true
             announceWin(index, if (robbedKan) "抢杠胡" else "点炮胡", win, setOf(from))
         }
@@ -829,7 +850,7 @@ class SichuanMahjongGame(
 
     private fun broadcast(text: Text) {
         players.forEach { p ->
-            (p.entity as? ServerPlayerEntity)?.sendMessage(text, false)
+            if (!p.offline) (p.entity as? ServerPlayerEntity)?.sendMessage(text, false)
         }
     }
 
@@ -861,6 +882,8 @@ class SichuanMahjongGame(
                 p.ready = p.isBot || players.firstOrNull() === p
                 (p.entity as? MahjongBotEntity)?.leaveTableSeat()
             }
+            players.removeAll { it.offline }
+            restoreHost()
             seat.clear()
             layout = null
             if (sync) syncMahjongTable()
@@ -874,12 +897,28 @@ class SichuanMahjongGame(
     }
 
     override fun onPlayerDisconnect(player: ServerPlayerEntity) = onServer {
-        if (players.none { it.entity == player }) return@onServer
-        leave(player)
+        val member = getPlayer(player) ?: return@onServer
+        if (status == GameStatus.PLAYING) {
+            member.offline = true
+            broadcast(Text.literal("${member.name} 已离线，暂由机器人托管。"))
+        } else leave(player)
         syncMahjongTable()
     }
 
-    override fun onPlayerChangedWorld(player: ServerPlayerEntity) = onPlayerDisconnect(player)
+    fun reconnect(player: ServerPlayerEntity) {
+        if (status != GameStatus.PLAYING || player.world !== world) return
+        val member = seat.firstOrNull { it.offline && it.uuid == player.uuidAsString } ?: return
+        member.entity = player
+        member.offline = false
+        syncMahjongTable()
+        broadcastView()
+        broadcast(Text.literal("${member.name} 已重连，恢复本人操作。"))
+    }
+
+    override fun onPlayerChangedWorld(player: ServerPlayerEntity) {
+        leave(player)
+        syncMahjongTable()
+    }
 
     override fun onServerStopping(server: MinecraftServer) {
         end(sync = false)

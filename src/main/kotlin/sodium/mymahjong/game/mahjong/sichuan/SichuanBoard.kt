@@ -1,5 +1,7 @@
 package sodium.mymahjong.game.mahjong.sichuan
 
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.entity.MahjongTileEntity
 import sodium.mymahjong.entity.TileFacing
 import sodium.mymahjong.entity.TilePosition
@@ -35,6 +37,9 @@ class SichuanBoard(val game: SichuanMahjongGame) {
 
     fun publicTilesFor(viewer: Int): List<Int> = buildList {
         discards.forEach { river -> river.forEach { add(it.code) } }
+        hands.forEachIndexed { owner, tiles ->
+            if (owner != viewer && game.seat[owner].finished) tiles.forEach { add(it.code) }
+        }
         melds.forEachIndexed { owner, groups ->
             if (owner != viewer) groups.forEach { group ->
                 group.tiles.filter { it.inGameTilePosition == TilePosition.OTHER }.forEach { add(it.code) }
@@ -116,7 +121,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
     }
 
     fun dealBatch(seat: Int, count: Int) {
-        repeat(count) { hands[seat] += wall.removeFirst() }
+        repeat(count) { hands[seat] += wall.removeFirst().also { it.beginFlight(Motion.DRAW) } }
         sortHands(seat)
     }
 
@@ -159,6 +164,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
                 top.refreshPositionAndAngles(top.x, tile.y, top.z, top.yaw, 0f)
             }
         }
+        tile.beginFlight(Motion.DRAW)
         tile.inGameTilePosition = TilePosition.HAND
         hands[seat] += tile
         sortHands(seat, lastTile = tile)
@@ -208,7 +214,9 @@ class SichuanBoard(val game: SichuanMahjongGame) {
     fun discardTile(seat: Int, tile: MahjongTileEntity) {
         check(game.world.server.isOnThread) { "四川牌桌只能在伺服器主線程更新" }
         check(hands[seat].remove(tile)) { "棄牌不在該座位手牌中" }
-        tile.beginFlight(exchange = false)
+        discards.forEach { river -> river.lastOrNull()?.let { it.riverMark = 1 } }
+        tile.riverMark = 2
+        tile.beginFlight(Motion.DISCARD)
         tile.ownerUUID = ""
         tile.inGameTilePosition = TilePosition.OTHER
         discards[seat] += tile
@@ -264,6 +272,14 @@ class SichuanBoard(val game: SichuanMahjongGame) {
         }
     }
 
+    fun reveal(seat: Int) {
+        hands[seat].forEach {
+            it.beginFlight(Motion.REVEAL)
+            it.facing = TileFacing.UP
+            it.inGameTilePosition = TilePosition.OTHER
+        }
+    }
+
     fun moveToMeld(seat: Int, kind: Int, count: Int, from: Int? = null, addToPong: Boolean = false) {
         val tiles = hands[seat].filter { it.mahjongTile.ordinal == kind }.take(count).toMutableList()
         check(tiles.size == count)
@@ -273,6 +289,7 @@ class SichuanBoard(val game: SichuanMahjongGame) {
             check(claimed.mahjongTile.ordinal == kind)
             tiles += claimed
         }
+        tiles.forEach { it.beginFlight(Motion.MELD) }
         if (addToPong) {
             melds[seat].first { it.tiles.size == 3 && it.tiles[0].mahjongTile.ordinal == kind }.tiles += tiles
         } else {

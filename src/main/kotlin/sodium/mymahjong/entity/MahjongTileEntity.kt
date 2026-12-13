@@ -193,9 +193,16 @@ class MahjongTileEntity(
         private set
     val flightOrigin get() = dataTracker[FLIGHT_ORIGIN]
 
-    fun beginFlight(exchange: Boolean) {
+    var riverMark: Int
+        get() = dataTracker[RIVER_MARK]
+        set(value) = dataTracker.set(RIVER_MARK, value)
+
+    enum class Motion { NONE, EXCHANGE, DISCARD, DRAW, MELD, REVEAL }
+
+    fun beginFlight(motion: Motion) {
+        if (motion == Motion.MELD) riverMark = 0
         dataTracker.set(FLIGHT_ORIGIN, org.joml.Vector3f(
-            (x - gameBlockPos.x).toFloat(), if (exchange) 1f else 2f, (z - gameBlockPos.z).toFloat()))
+            (x - gameBlockPos.x).toFloat(), motion.ordinal.toFloat(), (z - gameBlockPos.z).toFloat()))
     }
 
     override fun onTrackedDataSet(data: TrackedData<*>) {
@@ -206,7 +213,7 @@ class MahjongTileEntity(
         if (FACING == data) boundingBox = calculateBoundingBox()
 
         // 以下在所有 tracked 的資料改變的時候都會執行, 以便盡可能拿到最新與正確的 tile code
-        if (!world.isClient || !isSpawnedByGame) return // 只限定在客戶端且必須是遊戲產生的牌
+        if (!world.isClient || !isSpawnedByGame || data == RIVER_MARK || data == FLIGHT_ORIGIN) return // 只限定在客戶端且必須是遊戲產生的牌
         sendPayloadToServer(
             payload = MahjongTileCodePayload(id = id)
         )
@@ -261,6 +268,7 @@ class MahjongTileEntity(
 
     override fun initDataTracker(builder: DataTracker.Builder) {
         super.initDataTracker(builder)
+        builder.add(RIVER_MARK, 0)
         builder.add(FLIGHT_ORIGIN, org.joml.Vector3f())
         builder.add(CODE, MahjongTile.UNKNOWN.code)
         builder.add(OWNER_UUID, "")
@@ -298,6 +306,7 @@ class MahjongTileEntity(
         const val MAHJONG_TILE_DEPTH = 1f / 16 * 8 * MAHJONG_TILE_SCALE
         const val MAHJONG_TILE_SMALL_PADDING = 0.0025
 
+        private val RIVER_MARK = DataTracker.registerData(MahjongTileEntity::class.java, TrackedDataHandlerRegistry.INTEGER)
         private val FLIGHT_ORIGIN = DataTracker.registerData(MahjongTileEntity::class.java, TrackedDataHandlerRegistry.VECTOR3F)
         private val CODE: TrackedData<Int> =
             DataTracker.registerData(MahjongTileEntity::class.java, TrackedDataHandlerRegistry.INTEGER)

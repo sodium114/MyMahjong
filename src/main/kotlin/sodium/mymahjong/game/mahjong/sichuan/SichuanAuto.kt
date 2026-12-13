@@ -1,16 +1,8 @@
 package sodium.mymahjong.game.mahjong.sichuan
 
-import kotlin.math.abs
+import sodium.mymahjong.game.mahjong.BotPolicy
 
-/**
- * 川麻的簡易自動決策。
- *
- * 兩個用途：
- *  1. 機器人的出牌
- *  2. 換三張與定缺的預設值（GUI 還沒做好之前先自動決定；做好之後真人改用 GUI 選）
- *
- * 純邏輯、不碰 Minecraft，所以有單元測試。
- * */
+/** Shared choices for bots, temporary takeover and timeouts. */
 object SichuanAuto {
 
     /**
@@ -37,7 +29,13 @@ object SichuanAuto {
      * 出牌：打最沒用的那張。
      * 缺門牌優先打完（規則要求，否則不能和牌），再按牌值排序。
      * */
-    fun decideDiscard(hand: SichuanHand): Int {
+    fun decideDiscard(
+        hand: SichuanHand, visible: List<Int> = emptyList(),
+        rules: SichuanSettlementRules = SichuanSettlementRules(),
+    ): Int {
+        val ready = hand.discardPreviews(visible, rules)
+        ready.maxByOrNull { (_, waits) -> waits.sumOf { it.unseen * (1 + it.fan) } }
+            ?.takeIf { it.value.any { wait -> wait.unseen > 0 } }?.let { return it.key }
         var best = -1
         var bestScore = Int.MAX_VALUE
         for (kind in 0 until SichuanTiles.KINDS) {
@@ -62,18 +60,7 @@ object SichuanAuto {
     fun usefulness(hand: SichuanHand, kind: Int): Int {
         if (hand.voidSuit != null && hand.voidSuit == SichuanTiles.suitOf(kind)) return -10_000
 
-        val counts = hand.counts
-        var score = (counts[kind] - 1) * 12
-
-        val num = kind % 9
-        for (d in -2..2) {
-            if (d == 0) continue
-            val n = num + d
-            if (n !in 0..8) continue
-            if (counts[kind + d] > 0) score += if (abs(d) == 1) 6 else 3
-        }
-        if (num == 0 || num == 8) score -= 3
-        return score
+        return BotPolicy.keepScore(hand.counts, kind)
     }
 
     /** 手上某門花色的所有牌（展開成一個一個的牌索引） */

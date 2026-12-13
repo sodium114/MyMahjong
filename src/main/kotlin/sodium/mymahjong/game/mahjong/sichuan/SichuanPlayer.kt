@@ -14,13 +14,15 @@ import net.minecraft.util.math.Vec3d
  * 世界裡的牌實體由 [SichuanBoard] 負責對應。
  * */
 open class SichuanPlayer(
-    override val entity: net.minecraft.entity.Entity,
+    override var entity: net.minecraft.entity.Entity,
 ) : GamePlayer {
 
     /**
      * 規則核心的手牌。
      * 開局時會被指向 [SichuanGameState.hands] 裡的物件，之後雙方讀寫的是同一份真相。
      * */
+    var offline = false
+
     var hand: SichuanHand = SichuanHand()
 
     /** 座位序 0..3，開局時編排；-1 表示還沒入座 */
@@ -65,9 +67,11 @@ class SichuanBot(
     val world: ServerWorld,
     pos: Vec3d,
     gamePos: BlockPos,
+    face: Int,
 ) : SichuanPlayer(
     entity = MahjongBotEntity(world = world).apply {
-        code = 0
+        code = face
+        customName = sodium.mymahjong.game.mahjong.riichi.model.MahjongTile.entries[face].toText()
         isSpawnedByGame = true
         gameBlockPos = gamePos
         isInvisible = true

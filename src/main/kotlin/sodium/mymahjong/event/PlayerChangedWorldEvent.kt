@@ -1,6 +1,7 @@
 package sodium.mymahjong.event
 
 import sodium.mymahjong.game.GameManager
+import sodium.mymahjong.game.mahjong.sichuan.SichuanMahjongGame
 import sodium.mymahjong.game.mahjong.riichi.MahjongGame
 import sodium.mymahjong.network.mahjong_table.MahjongTablePayloadListener
 import net.minecraft.entity.player.PlayerEntity
@@ -15,6 +16,7 @@ fun onPlayerChangedWorld(player: PlayerEntity, origin: ServerWorld, destination:
     if (origin == destination) return
     if (!player.world.isClient && GameManager.isInAnyGame(player as ServerPlayerEntity)) {
         when (val game = GameManager.getGameBy(player) ?: return) {
+            is SichuanMahjongGame -> game.onPlayerChangedWorld(player)
             is MahjongGame -> {
                 MahjongTablePayloadListener.syncBlockEntityWithGame(game = game) {
                     onPlayerChangedWorld(player)

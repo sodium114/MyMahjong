@@ -1,5 +1,7 @@
 package sodium.mymahjong.game.mahjong.riichi
 
+import sodium.mymahjong.entity.MahjongTileEntity.Motion
+
 import sodium.mymahjong.entity.MahjongScoringStickEntity
 import sodium.mymahjong.entity.MahjongScoringStickEntity.Companion.MAHJONG_POINT_STICK_DEPTH
 import sodium.mymahjong.entity.MahjongScoringStickEntity.Companion.MAHJONG_POINT_STICK_HEIGHT
@@ -769,6 +771,7 @@ class MahjongBoard(
         deadWall -= tile
         kanCount++
         flipDoraIndicators()
+        tile.beginFlight(Motion.DRAW)
         player.drawTile(tile)
         if (kanCount % 2 == 1) {
             val nowLastWallTile = wall.last() //這張牌要往下降, 不然會浮空
