@@ -150,7 +150,7 @@ Windows 可以双击 `build.bat`，或在项目根目录打开 PowerShell 执行
 ./gradlew test
 ```
 
-`build` 已包含单元测试。构建完成后，安装 `build/libs/mymahjong-mc1.20.6-0.4.0.jar`。带 `-sources.jar` 后缀的是源码包。
+`build` 已包含单元测试。构建完成后，安装 `build/libs/mymahjong-mc1.20.6-0.5.0.jar`。带 `-sources.jar` 后缀的是源码包。
 
 ### 四川麻将调试
 
