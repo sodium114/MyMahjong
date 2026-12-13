@@ -52,7 +52,7 @@ object MahjongGamePayloadListener : CustomPayloadListener<MahjongGamePayload> {
 
             MahjongGameBehavior.COUNTDOWN_TIME -> {
                 val times = Json.decodeFromString<Pair<Int?, Int?>>(extraData)
-                ClientCountdownTimeHandler.basicAndExtraTime = times
+                ClientCountdownTimeHandler.update(times.first, times.second)
             }
 
             MahjongGameBehavior.DISCARD -> {
@@ -70,7 +70,7 @@ object MahjongGamePayloadListener : CustomPayloadListener<MahjongGamePayload> {
 
             MahjongGameBehavior.GAME_OVER -> {
                 MyMahjongClient.playing = false
-                OptionalBehaviorHandler.cancel()
+                ClientCountdownTimeHandler.update(null, null)
             }
 
             MahjongGameBehavior.SCORE_SETTLEMENT -> {

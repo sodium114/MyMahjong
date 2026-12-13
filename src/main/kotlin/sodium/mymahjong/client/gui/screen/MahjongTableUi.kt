@@ -22,6 +22,14 @@ internal object MahjongTableUi {
     const val JADE = 0xFF83DBAF.toInt()
     const val RED = 0xFFF29282.toInt()
 
+    /** Coordinates refer to the horizontal center and top of the text. */
+    fun prompt(context: DrawContext, text: String, cx: Int, y: Int) {
+        val font = MinecraftClient.getInstance().textRenderer
+        val half = (font.getWidth(text) + 1) / 2
+        context.fill(cx - half - 5, y - 4, cx + half + 5, y + 13, 0xA0000000.toInt())
+        context.drawCenteredTextWithShadow(font, text, cx, y, 0xFFFFFFFF.toInt())
+    }
+
     fun panel(context: DrawContext, x: Int, y: Int, w: Int, h: Int) {
         context.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x88000000.toInt())
         context.fill(x, y, x + w, y + h, PANEL)

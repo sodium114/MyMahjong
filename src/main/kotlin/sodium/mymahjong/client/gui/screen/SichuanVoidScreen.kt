@@ -35,9 +35,10 @@ class SichuanVoidScreen(val tablePos: BlockPos, val token: Long, view: SichuanVi
 
     override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         UI.panel(context, left - 7, top, column * 3 + 14, 119)
-        label(context, title.string, left + 4, top + 11, column * 3 - 47, UI.GOLD)
+        label(context, title.string, left + 4, top + 11, column * 3 - 85, UI.GOLD)
         val seconds = (deadline - System.nanoTime()).coerceAtLeast(0).plus(999_999_999) / 1_000_000_000
-        rightLabel(context, "${seconds}秒", left + column * 3 - 5, top + 11, if (seconds <= 5) UI.RED else UI.JADE)
+        val time = "剩余 ${seconds} 秒"
+        UI.prompt(context, time, left + column * 3 - 6 - textRenderer.getWidth(time) / 2, top + 11)
         counts.forEachIndexed { suit, count ->
             val x = left + column * suit
             context.fill(x + 3, top + 27, x + column - 3, top + 84, UI.CARD)

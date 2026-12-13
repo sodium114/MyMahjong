@@ -29,11 +29,6 @@ class MahjongGameBehaviorScreen(
     private val data: String,
 ) : MahjongTableScreen(Text.translatable("$MOD_ID.game.mode.riichi")) {
 
-    //渲染時間用
-    private val basicTime: Int
-        get() = ClientCountdownTimeHandler.basicAndExtraTime.first ?: 0
-    private val extraTime: Int
-        get() = ClientCountdownTimeHandler.basicAndExtraTime.second ?: 0
     //渲染麻將牌用
     private val alreadyDrewTile = when (behavior) { //在發送這行為過來時是否有拿牌, 目前只有下面 3 個情況有拿牌
         MahjongGameBehavior.TSUMO,
@@ -243,7 +238,9 @@ class MahjongGameBehaviorScreen(
     override fun renderPanel(context: DrawContext, mouseX: Int, mouseY: Int) {
         UI.panel(context, x, y, w, h)
         label(context, title.string, x + 11, y + 11, w / 2 - 35, UI.GOLD)
-        label(context, "$basicTime + $extraTime", x + 11, y + 26, 90, if (basicTime == 0) UI.RED else UI.JADE)
+        ClientCountdownTimeHandler.remaining?.let { time ->
+            UI.prompt(context, time, x + 12 + textRenderer.getWidth(time) / 2, y + 27)
+        }
         claimingTile?.let {
             val cx = x + w / 2 - 9
             tile(context, it, cx, y + 11, 18)

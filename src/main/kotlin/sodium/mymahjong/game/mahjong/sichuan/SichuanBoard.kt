@@ -102,33 +102,39 @@ class SichuanBoard(val game: SichuanMahjongGame) {
 
     // ─────────────────────────────────────── 牌牆
 
-    /** 开局发牌后剩 56 张，四边各摆七墩，沿各边的中心线对齐。 */
-    private fun layoutWall() {
-        val width = MahjongTileEntity.MAHJONG_TILE_WIDTH
-        val depth = MahjongTileEntity.MAHJONG_TILE_DEPTH
-        val gap = MahjongTileEntity.MAHJONG_TILE_SMALL_PADDING
-        val stacksPerSide = (wall.size + 7) / 8
-        val step = (width + gap).toDouble()
+    fun showWall(tiles: List<Int>) {
+        clear()
+        tiles.forEach { wall += spawnTile(it, TilePosition.WALL, TileFacing.DOWN) }
+        layoutWall()
+        wall.forEach { check(game.world.spawnEntity(it)) }
+    }
 
+    fun openWall(dice: SichuanDice) {
+        val ordered = SichuanWall.open(wall, dice)
+        wall.clear()
+        wall.addAll(ordered)
+    }
+
+    fun dealBatch(seat: Int, count: Int) {
+        repeat(count) { hands[seat] += wall.removeFirst() }
+        sortHands(seat)
+    }
+
+    private fun layoutWall() {
+        val gap = MahjongTileEntity.MAHJONG_TILE_SMALL_PADDING
+        val step = MahjongTileEntity.MAHJONG_TILE_WIDTH + gap
         wall.forEachIndexed { index, tile ->
-            val stack = index / 2
-            val side = stack % 4
-            val column = stack / 4
-            val offset = (column - (stacksPerSide - 1) / 2.0) * step
-            val height = if (index % 2 == 0) (depth + gap).toDouble() else 0.0
+            val slot = SichuanWall.slots[index]
+            val side = game.physicalSide(slot.side)
+            val offset = (slot.column - (SichuanWall.stacks(slot.side) - 1) / 2.0) * step
+            val height = if (slot.upper) MahjongTileEntity.MAHJONG_TILE_DEPTH + gap else 0.0
             val position = when (side) {
                 0 -> center.add(1.0, height, offset)
-                1 -> center.add(-offset, height, 1.0)
+                1 -> center.add(-offset, height, -1.0)
                 2 -> center.add(-1.0, height, -offset)
-                else -> center.add(offset, height, -1.0)
+                else -> center.add(offset, height, 1.0)
             }
-            val yaw = when (side) {
-                0 -> -90f
-                1 -> 0f
-                2 -> 90f
-                else -> 180f
-            }
-            tile.refreshPositionAndAngles(position.x, position.y, position.z, yaw, 0f)
+            tile.refreshPositionAndAngles(position.x, position.y, position.z, seatTileYaw(side), 0f)
             tile.facing = TileFacing.DOWN
             tile.inGameTilePosition = TilePosition.WALL
         }
@@ -147,6 +153,12 @@ class SichuanBoard(val game: SichuanMahjongGame) {
         val tile = (if (replacement) wall.lastOrNull() else wall.firstOrNull()) ?: return null
         check(tile.mahjongTile.ordinal == kind)
         wall.remove(tile)
+        // A replacement draw takes the bottom tile from the tail. Lower its partner if present.
+        if (replacement) wall.lastOrNull()?.let { top ->
+            if (top.x == tile.x && top.z == tile.z && top.y > tile.y) {
+                top.refreshPositionAndAngles(top.x, tile.y, top.z, top.yaw, 0f)
+            }
+        }
         tile.inGameTilePosition = TilePosition.HAND
         hands[seat] += tile
         sortHands(seat, lastTile = tile)

@@ -2,6 +2,12 @@ package sodium.mymahjong
 
 import sodium.mymahjong.client.ModConfig
 import sodium.mymahjong.client.gui.screen.ConfigScreen
+import sodium.mymahjong.client.gui.screen.MahjongTableUi
+import sodium.mymahjong.client.gui.screen.MahjongGameBehaviorScreen
+import sodium.mymahjong.client.gui.screen.SichuanMeldScreen
+import sodium.mymahjong.client.gui.screen.SichuanVoidScreen
+import sodium.mymahjong.scheduler.client.ClientCountdownTimeHandler
+import sodium.mymahjong.scheduler.client.OptionalBehaviorHandler
 import sodium.mymahjong.client.gui.screen.HudPositionEditorScreen
 import sodium.mymahjong.client.gui.screen.MyMahjongHud
 import sodium.mymahjong.client.gui.screen.yaku_overview.YakuOverviewScreen
@@ -146,26 +152,29 @@ object MyMahjongClient : ClientModInitializer {
                         "打${target.mahjongTile.toText().string} · 最高${waits.maxOf { it.fan }}番 · 听 " +
                             waits.joinToString("  ") { "${sodium.mymahjong.game.mahjong.sichuan.SichuanTiles.display(it.tile)}×${it.unseen}" })
                     val lines = client.textRenderer.wrapLines(preview, context.scaledWindowWidth - 40)
+                    val cx = context.scaledWindowWidth / 2
+                    val top = context.scaledWindowHeight / 2 - 23 - lines.lastIndex * 11
+                    val half = (lines.maxOfOrNull { client.textRenderer.getWidth(it) } ?: 0) / 2
+                    context.fill(cx - half - 5, top - 4, cx + half + 5, top + lines.lastIndex * 11 + 13, 0xA0000000.toInt())
                     lines.forEachIndexed { i, line ->
-                        val cx = context.scaledWindowWidth / 2
-                        val top = context.scaledWindowHeight / 2 - 23 - (lines.lastIndex - i) * 12
-                        val half = client.textRenderer.getWidth(line) / 2
-                        context.fill(cx - half - 4, top - 2, cx + half + 4, top + 10, 0xDD23383A.toInt())
-                        context.drawText(client.textRenderer, line, cx - half, top, 0xFFFFDF92.toInt(), false)
+                        context.drawCenteredTextWithShadow(client.textRenderer, line, cx, top + i * 11, -1)
                     }
                 }
             }
-            if (countdownWorld == null || countdownWorld !== client.world || client.options.hudHidden) return@register
+            if (client.options.hudHidden || client.world == null) return@register
+            when (client.currentScreen) {
+                is SichuanMeldScreen, is SichuanVoidScreen, is MahjongGameBehaviorScreen -> return@register
+            }
             val remaining = countdownDeadline - System.nanoTime()
-            if (remaining <= 0) return@register
-            val seconds = (remaining + 999_999_999) / 1_000_000_000
-            val text = Text.literal("$countdownLabel · 剩余 ${seconds} 秒")
-            val x = context.scaledWindowWidth / 2
-            val y = 18
-            val halfWidth = (client.textRenderer.getWidth(text) + 1) / 2
-            context.fill(x - halfWidth - 5, y - 4, x + halfWidth + 5, y + 13, 0xA0000000.toInt())
-            context.drawCenteredTextWithShadow(client.textRenderer, text, x, y,
-                if (seconds <= 5) 0xFFFF5555.toInt() else 0xFFFFFFFF.toInt())
+            val message = if (countdownWorld === client.world && remaining > 0) {
+                val seconds = (remaining + 999_999_999) / 1_000_000_000
+                "$countdownLabel · 剩余 ${seconds} 秒"
+            } else {
+                val time = ClientCountdownTimeHandler.remaining ?: return@register
+                val action = if (OptionalBehaviorHandler.waiting) "选择操作" else "右键手牌出牌"
+                "$action · $time"
+            }
+            MahjongTableUi.prompt(context, message, context.scaledWindowWidth / 2, 18)
         }
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen is TitleScreen && hud == null) hud = MyMahjongHud() //在第 1 次標題畫面初始化後, 再將 hud 初始化

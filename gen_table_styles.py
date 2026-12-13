@@ -17,6 +17,7 @@
   data/mymahjong/loot_tables/blocks/<name>.json
   data/mymahjong/recipes/<name>.json
 """
+from furniture_models import table, variant, write_parent
 import io
 import json
 import math
@@ -58,6 +59,9 @@ STYLES = [
 
 
 def find_mc_jar():
+    cached = os.path.join(os.getenv("GRADLE_USER_HOME", os.path.expanduser("~/.gradle")), "caches/fabric-loom/1.20.6/minecraft-client.jar")
+    if os.path.isfile(cached):
+        return cached
     for root, _, files in os.walk(os.path.join(PROJ, ".gradle/caches/fabric-loom/minecraftMaven")):
         for f in files:
             if f.endswith(".jar") and "minecraft-merged" in f and "intermediary" not in f:
@@ -98,6 +102,9 @@ def main():
     w, h = base.size
     base_model = json.load(open(BASE_MODEL, encoding="utf-8"))
 
+    display = base_model["display"]
+    display["gui"]["rotation"] = [GUI_ROT_X, 45, 0]
+    write_parent("table", table(), display)
     for i, (key, cn, tex, felt, mat) in enumerate(STYLES):
         name = "mahjong_table_" + key
         rid = "mymahjong:" + name
@@ -120,11 +127,7 @@ def main():
         # ---- 2. 方块模型：换贴图 + 调 gui 旋转 ----
         # 注意：textures 里必须写完整路径 mymahjong:block/<name>。
         # 少了 block/ 的话 Minecraft 会去 textures/ 根目录找，导致精灵缺失（紫黑格）。
-        tex_path = "mymahjong:block/" + name
-        model = json.loads(json.dumps(base_model))
-        model["textures"]["0"] = tex_path
-        model["textures"]["particle"] = tex_path
-        model["display"]["gui"]["rotation"] = [GUI_ROT_X, 45, 0]
+        model = variant("table", key, tex)
         with open(os.path.join(MODEL_DIR, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(model, f, ensure_ascii=False, indent=2)
             f.write("\n")
@@ -179,8 +182,8 @@ def main():
         if not os.path.exists(f):
             problems.append("%s -> %s 不存在" % (ref, f))
         d = json.load(open(os.path.join(MODEL_DIR, name + ".json"), encoding="utf-8"))
-        if d["textures"]["0"] != ref:
-            problems.append("%s 模型里的贴图是 %s" % (name, d["textures"]["0"]))
+        if d["textures"]["felt"] != ref:
+            problems.append("%s 模型里的贴图是 %s" % (name, d["textures"]["felt"]))
     if problems:
         raise SystemExit("自检失败:\n  " + "\n  ".join(problems))
     print()

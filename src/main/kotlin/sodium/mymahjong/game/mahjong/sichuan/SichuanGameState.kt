@@ -28,22 +28,24 @@ enum class SichuanPhase {
  * 換三張的方向。由本局擲骰決定。
  * */
 enum class ExchangeDirection(val id: String) {
-    /** 順時針：給下家 */
+    /** 逆時針：給下家 */
     CLOCKWISE("clockwise"),
 
-    /** 逆時針：給上家 */
+    /** 順時針：給上家 */
     COUNTER_CLOCKWISE("counter_clockwise"),
 
     /** 對家：給對面 */
     OPPOSITE("opposite");
 
     companion object {
-        fun fromDice(total: Int): ExchangeDirection {
+        // Legacy enum names are kept for saved rules. Use the recipient seat as the source of truth.
+        fun fromDice(total: Int): ExchangeDirection? {
             require(total in 2..12)
-            return when (total % 3) {
-                0 -> CLOCKWISE
-                1 -> COUNTER_CLOCKWISE
-                else -> OPPOSITE
+            return when (total) {
+                5, 9 -> null
+                2, 6, 10 -> CLOCKWISE
+                3, 7, 11 -> OPPOSITE
+                else -> COUNTER_CLOCKWISE
             }
         }
     }
@@ -95,13 +97,16 @@ class SichuanGameState(
     random: kotlin.random.Random = kotlin.random.Random.Default,
     /** 測試用：指定一整副已洗好的牌牆（108 張）。不給就自動產生。 */
     presetWall: List<Int>? = null,
+    opening: SichuanDice? = null,
 ) {
 
     val hands: List<SichuanHand> = List(4) { SichuanHand() }
 
     /** 牌牆（已洗牌） */
     val wall: MutableList<Int> =
-        presetWall?.toMutableList() ?: SichuanTiles.buildWall(random)
+        (presetWall ?: SichuanTiles.buildWall(random)).let {
+            if (opening == null) it.toMutableList() else SichuanWall.open(it, opening).toMutableList()
+        }
 
     var phase: SichuanPhase = SichuanPhase.EXCHANGE
         private set
@@ -153,8 +158,11 @@ class SichuanGameState(
 
     init {
         // 發牌：每人 13 張
-        repeat(4) { seat ->
-            repeat(13) { hands[seat].add(wall.removeAt(0)) }
+        if (opening != null) {
+            for ((seat, count) in SichuanWall.batches) repeat(count) { hands[seat].add(wall.removeAt(0)) }
+        } else {
+            // Preset scenarios encode four consecutive hands and an explicit draw order.
+            repeat(4) { seat -> repeat(13) { hands[seat].add(wall.removeAt(0)) } }
         }
     }
 

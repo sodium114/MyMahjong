@@ -44,7 +44,7 @@ class SichuanMeldScreen(
         val remaining = (deadline - System.nanoTime()).coerceAtLeast(0)
         val seconds = (remaining + 999_999_999) / 1_000_000_000
         val color = if (seconds <= 5) MahjongTableUi.RED else MahjongTableUi.JADE
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("剩余 ${seconds} 秒"), width / 2, panelTop + 22, color)
+        MahjongTableUi.prompt(context, "剩余 ${seconds} 秒", width / 2, panelTop + 21)
         context.fill(left, panelTop + 34, left + buttonWidth, panelTop + 36, MahjongTableUi.BORDER)
         val progress = (buttonWidth * (remaining.toDouble() / durationNanos)).toInt()
         context.fill(left, panelTop + 34, left + progress, panelTop + 36, color)

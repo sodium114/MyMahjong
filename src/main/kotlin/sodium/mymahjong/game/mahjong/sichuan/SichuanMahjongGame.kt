@@ -406,23 +406,52 @@ class SichuanMahjongGame(
     // ─────────────────────────────────────── 一局的流程
 
     private suspend fun prepareNormalRound(): SichuanGameState {
-        val roll = rollExchangeDice()
-        val direction = rule.exchangeDirection.resolve() ?: ExchangeDirection.fromDice(roll)
-        val directionName = when (direction) {
-            ExchangeDirection.CLOCKWISE -> "顺序换给下家"
-            ExchangeDirection.COUNTER_CLOCKWISE -> "逆序换给上家"
+        val tiles = SichuanTiles.buildWall()
+        board.showWall(tiles)
+        delay(500)
+        val opening = rollDice("开门") { dice ->
+            val side = listOf("庄家", "下家", "对家", "上家")[dice.side]
+            "$side · 右起第 ${dice.skipped + 1} 墩"
+        }
+        val sideName = listOf("庄家", "下家", "对家", "上家")[opening.side]
+        broadcast(Text.literal("开门：${opening.first} + ${opening.second} = ${opening.total}，$sideName（${seatName(opening.side)}）右起留 ${opening.skipped} 墩，从第 ${opening.skipped + 1} 墩抓牌。").formatted(Formatting.GOLD))
+        val state = SichuanGameState(rules, presetWall = tiles, opening = opening)
+        board.openWall(opening)
+        for ((seatIndex, count) in SichuanWall.batches) {
+            board.dealBatch(seatIndex, count)
+            delay(100)
+        }
+        check(board.wall.map { it.mahjongTile.ordinal } == state.wall)
+        this.state = state
+        seat.forEachIndexed { index, player -> player.hand = state.hands[index] }
+        playSound(soundEvent = SoundEvents.ENTITY_ITEM_PICKUP)
+        syncMahjongTable()
+        val fixed = rule.exchangeDirection.resolve()
+        var roll: Int
+        var rolled: ExchangeDirection?
+        do {
+            roll = rollDice("换三张") { dice ->
+                val result = ExchangeDirection.fromDice(dice.total)
+                when {
+                    result == null -> "重新掷骰"
+                    fixed != null -> "按房主指定方向换牌"
+                    result == ExchangeDirection.CLOCKWISE -> "顺换给下家"
+                    result == ExchangeDirection.COUNTER_CLOCKWISE -> "反换给上家"
+                    else -> "与对家交换"
+                }
+            }.total
+            rolled = ExchangeDirection.fromDice(roll)
+            if (rolled == null) broadcast(Text.literal("换三张：$roll 点，重新掷骰。").formatted(Formatting.YELLOW))
+        } while (rolled == null)
+        val direction = fixed ?: checkNotNull(rolled)
+        val directionName = (if (fixed != null) "房主指定：" else "") + when (direction) {
+            ExchangeDirection.CLOCKWISE -> "顺换给下家（逆时针）"
+            ExchangeDirection.COUNTER_CLOCKWISE -> "反换给上家（顺时针）"
             ExchangeDirection.OPPOSITE -> "与对家交换"
         }
-        broadcast(Text.literal("骰子合计 $roll 点，$directionName。").formatted(Formatting.GOLD))
-        val state = SichuanGameState(rules)
-        prepareBoard(state)
-        delay(500)
-        playSound(soundEvent = SoundEvents.ENTITY_ITEM_PICKUP)
-        delay(700)
-
-        broadcastView()
-
+        broadcast(Text.literal("换三张：$roll 点，$directionName。").formatted(Formatting.GOLD))
         state.beginExchange(direction)
+        broadcastView()
         val outgoing = MutableList<List<MahjongTileEntity>>(4) { emptyList() }
         broadcast(Text.translatable("$MOD_ID.game.sichuan.message.exchange").formatted(Formatting.YELLOW))
         for (index in 0..3) {
@@ -746,7 +775,7 @@ class SichuanMahjongGame(
         syncMahjongTable()
     }
 
-    private suspend fun rollExchangeDice(): Int {
+    private suspend fun rollDice(stage: String, describe: (SichuanDice) -> String): SichuanDice {
         val dice = List(2) { index ->
             DiceEntity(world = world, pos = tableCenterPos.add(0.0, 0.5, 0.0), yaw = (-180 until 180).random().toFloat()).apply {
                 isSpawnedByGame = true
@@ -765,16 +794,16 @@ class SichuanMahjongGame(
                 delay(50)
             }
             val points = dice.map { it.point.value }
-            val total = points.sum()
+            val result = SichuanDice(points[0], points[1])
             seat.mapNotNull { it.entity as? ServerPlayerEntity }.forEach { player ->
                 player.networkHandler.sendPacket(net.minecraft.network.packet.s2c.play.TitleFadeS2CPacket(0, 55, 10))
                 player.sendTitles(
-                    title = Text.translatable("$MOD_ID.game.dice_points").append(" $total").formatted(Formatting.GOLD),
-                    subtitle = Text.literal(points.joinToString(" + ")).formatted(Formatting.YELLOW)
+                    title = Text.literal("$stage · ${result.total} 点").formatted(Formatting.GOLD),
+                    subtitle = Text.literal("${result.first} + ${result.second}   ${describe(result)}").formatted(Formatting.YELLOW)
                 )
             }
             delay(3200)
-            return total
+            return result
         } finally {
             dice.forEach { it.discard() }
         }

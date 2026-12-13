@@ -13,10 +13,10 @@ enum class ExchangeDirectionMode : TextFormatting {
     /** 開局擲骰隨機決定 */
     RANDOM,
 
-    /** 固定順時針（給下家） */
+    /** 固定逆時針（給下家） */
     CLOCKWISE,
 
-    /** 固定逆時針（給上家） */
+    /** 固定順時針（給上家） */
     COUNTER_CLOCKWISE,
 
     /** 固定對家 */

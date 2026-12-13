@@ -133,9 +133,10 @@ class SichuanRulesTest {
 
     @Test
     fun `dice totals choose an exchange direction`() {
-        for (total in listOf(3, 6, 9, 12)) assertEquals(ExchangeDirection.CLOCKWISE, ExchangeDirection.fromDice(total))
-        for (total in listOf(4, 7, 10)) assertEquals(ExchangeDirection.COUNTER_CLOCKWISE, ExchangeDirection.fromDice(total))
-        for (total in listOf(2, 5, 8, 11)) assertEquals(ExchangeDirection.OPPOSITE, ExchangeDirection.fromDice(total))
+        for (total in listOf(2, 6, 10)) assertEquals(ExchangeDirection.CLOCKWISE, ExchangeDirection.fromDice(total))
+        for (total in listOf(4, 8, 12)) assertEquals(ExchangeDirection.COUNTER_CLOCKWISE, ExchangeDirection.fromDice(total))
+        for (total in listOf(3, 7, 11)) assertEquals(ExchangeDirection.OPPOSITE, ExchangeDirection.fromDice(total))
+        for (total in listOf(5, 9)) assertNull(ExchangeDirection.fromDice(total))
     }
 
     @Test
