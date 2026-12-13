@@ -19,9 +19,11 @@ group = mavenGroup
 repositories {
     // 国内加速源：本机到 Maven Central 官方约 300 KB/s，阿里云约 6 MB/s。
     // 找不到的 artifact 会自动回落到后面的官方源。
-    maven(url = "https://maven.aliyun.com/repository/public")
-    maven(url = "https://maven.aliyun.com/repository/gradle-plugin")
-    maven(url = "https://mirrors.cloud.tencent.com/nexus/repository/maven-public")
+    if (System.getenv("GITHUB_ACTIONS") != "true") {
+        maven(url = "https://maven.aliyun.com/repository/public")
+        maven(url = "https://maven.aliyun.com/repository/gradle-plugin")
+        maven(url = "https://mirrors.cloud.tencent.com/nexus/repository/maven-public")
+    }
     // CottonMC 官方 maven（server.bbkr.space）域名已注销，LibGui 无法再从原址获取。
     // 改用项目内离线镜像 local-maven/，artifact 取自官方发布包的 JiJ，来源见各 .pom 注释。
     maven {
