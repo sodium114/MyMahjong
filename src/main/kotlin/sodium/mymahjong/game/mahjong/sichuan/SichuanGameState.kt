@@ -216,14 +216,17 @@ class SichuanGameState(
         val tile = if (replacement) wall.removeLast() else wall.removeAt(0)
         hands[seat].add(tile)
         drawCounts[seat]++
+        claimableFrom = null
         passedRonBase[seat] = 0
         return tile
     }
 
     /** 各座位已摸牌次數，用來判斷天胡／地胡 */
     private val drawCounts = IntArray(4)
+    private val hasDiscarded = BooleanArray(4)
+    private var claimableFrom: Int? = null
 
-    /** 是否已經有人打過牌（判斷天胡／地胡的第一巡條件） */
+    /** 是否已經有人打過牌（判斷天胡） */
     var anyDiscardHappened: Boolean = false
         private set
 
@@ -234,10 +237,11 @@ class SichuanGameState(
         rule.enableTianHu && seat == 0 && drawCounts[0] == 1 && !anyDiscardHappened
 
     /**
-     * 這次自摸算不算地胡：**閒家第一巡**自摸，而且之前沒人打過牌。
+     * 這次自摸算不算地胡：**閒家第一巡**自摸，自己未出牌且未被碰、槓或和牌打斷。
      * */
     fun isDiHu(seat: Int, rule: SichuanRule): Boolean =
-        rule.enableDiHu && seat != 0 && drawCounts[seat] == 1 && !anyDiscardHappened
+        rule.enableDiHu && seat != 0 && drawCounts[seat] == 1 && !hasDiscarded[seat] &&
+            winners.isEmpty() && hands.none { it.melds.isNotEmpty() }
 
     /**
      * 目前的和牌情境（天胡／地胡）。其餘情境（槓上開花等）由對局流程另外補。
@@ -260,6 +264,8 @@ class SichuanGameState(
         if (phase != SichuanPhase.PLAYING || seat !in activeSeats) return false
         if (!hands[seat].remove(tile)) return false
         discardPile += tile
+        hasDiscarded[seat] = true
+        claimableFrom = seat
         anyDiscardHappened = true
         return true
     }
@@ -278,6 +284,7 @@ class SichuanGameState(
         val deltas = SichuanScoring.settleWin(seat, fromSeat, base, activeSeats)
         for (i in 0..3) this.deltas[i] += deltas[i]
         if (seat !in winners) winners += seat
+        claimableFrom = null
         if (isFinished) phase = SichuanPhase.SETTLED
         return deltas
     }
@@ -293,6 +300,7 @@ class SichuanGameState(
         val deltas = SichuanScoring.settleMultiWin(eligible, fromSeat, activeSeats)
         for (i in 0..3) this.deltas[i] += deltas[i]
         eligible.forEach { (seat, _) -> winners += seat }
+        claimableFrom = null
         if (isFinished) phase = SichuanPhase.SETTLED
         return deltas
     }
@@ -303,6 +311,7 @@ class SichuanGameState(
             SichuanTiles.suitOf(tile) != hands[seat].voidSuit
 
     fun discardMelds(seat: Int, tile: Int): List<SichuanMeld.MeldType> {
+        if (claimableFrom == null || claimableFrom == seat) return emptyList()
         if (!canMeld(seat, tile) || discardPile.lastOrNull() != tile || wall.isEmpty()) return emptyList()
         return buildList {
             if (hands[seat].counts[tile] >= 3) add(SichuanMeld.MeldType.KAN)
@@ -314,6 +323,7 @@ class SichuanGameState(
         if (type !in discardMelds(seat, tile)) return false
         check(hands[seat].remove(tile, type.tileCount - 1))
         discardPile.removeLast()
+        claimableFrom = null
         hands[seat].addMeld(SichuanMeld(type, tile))
         return true
     }

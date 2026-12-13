@@ -44,6 +44,7 @@ class WTileHints(
      * */
     private var machiOfTargetItems: List<TileHintItem>? = null
     private val backgroundVisible: Boolean get() = tileHintItem != null
+    private var requestedAt: Long? = null
     private var hitResult: EntityHitResult? = null
 
     @Environment(EnvType.CLIENT)
@@ -60,6 +61,9 @@ class WTileHints(
 
     private fun updateHints(hitResult: EntityHitResult?) {
         if (hitResult == null) { //沒有看向任何麻將牌, 清除一些東西
+            if (tileHintItem == null && requestedTile == null) return
+            requestedAt = null
+            requestedTile = null
             tileHintItem?.let { remove(it) }
             tileHintItem = null
             machiOfTargetItems?.forEach { remove(it) }
@@ -71,11 +75,12 @@ class WTileHints(
         val mahjongTile = mahjongTileEntity.mahjongTile
         if (mahjongTile == MahjongTile.UNKNOWN) return
         val mahjongTable = mahjongTileEntity.mahjongTable
-        val remainingAmount = mahjongTable?.remainingTiles?.get(mahjongTileEntity.mahjong4jTile.code) ?: 0
         val player = MinecraftClient.getInstance().player
         val playerUuidString = player?.uuidAsString
         val remainingAmountVisible =
             playerUuidString != null && mahjongTable != null && playerUuidString in mahjongTable.players
+        val remainingAmount = if (remainingAmountVisible)
+            mahjongTable?.remainingTileCount(mahjongTileEntity.mahjong4jTile.code) ?: 0 else 0
         if (tileHintItem == null) {
             val hintItem = TileHintItem(
                 scale = tileHints.hudAttribute.scale,
@@ -91,9 +96,20 @@ class WTileHints(
             val isOwner = playerUuidString != null && mahjongTileEntity.ownerUUID == playerUuidString //這張牌的主人是這個玩家
             val isFacingHorizontal = mahjongTileEntity.facing == TileFacing.HORIZONTAL
 
-            // 是牌的主人, 且牌是面向水平的, 且牌有改變或者沒有計算過 machi
-            if (mahjongTable?.mode == sodium.mymahjong.game.GameMode.RIICHI && isOwner && isFacingHorizontal && (it.tile != mahjongTile || (machiOfTarget == null && machiOfTargetItems == null))) {
-                //傳送數據包請求 machi 列表
+            val target = mahjongTile.takeIf {
+                mahjongTable?.mode == sodium.mymahjong.game.GameMode.RIICHI && isOwner && isFacingHorizontal
+            }
+            if (requestedTile != target) {
+                requestedAt = null
+                requestedTile = target
+                machiOfTargetItems?.forEach { item -> remove(item) }
+                machiOfTargetItems = null
+                machiOfTarget = null
+            }
+            val now = mahjongTileEntity.world.time
+            val previous = requestedAt
+            if (target != null && (previous == null || now - previous !in 0L until 20L)) {
+                requestedAt = now
                 sendPayloadToServer(
                     payload = MahjongGamePayload(
                         behavior = MahjongGameBehavior.MACHI,
@@ -115,7 +131,7 @@ class WTileHints(
         val hitResult = hitResult ?: return
         val mahjongTileEntity = hitResult.entity as MahjongTileEntity
         val mahjongTable = mahjongTileEntity.mahjongTable
-        val remainingAmount = { code: Int -> mahjongTable?.remainingTiles?.get(code) ?: 0 }
+        val remainingAmount = { code: Int -> mahjongTable?.remainingTileCount(code) ?: 0 }
         machiOfTarget?.also { options ->
             machiOfTargetItems?.forEach { remove(it) }
             machiOfTargetItems = buildList {
@@ -149,7 +165,13 @@ class WTileHints(
         /**
          * 會聽的牌跟對應的翻數
          * */
-        var machiOfTarget: Map<MahjongTile, Pair<Int, Boolean>>? = null
+        private var requestedTile: MahjongTile? = null
+
+        fun receiveMachi(tile: MahjongTile?, options: Map<MahjongTile, Pair<Int, Boolean>>) {
+            if (requestedTile != null && (tile == null || requestedTile == tile)) machiOfTarget = options
+        }
+
+        private var machiOfTarget: Map<MahjongTile, Pair<Int, Boolean>>? = null
             set(value) {
                 field = value
                 MyMahjongClient.hud?.reposition()

@@ -1,6 +1,9 @@
 package sodium.mymahjong.network.mahjong_tile_code
 
 import sodium.mymahjong.entity.MahjongTileEntity
+import sodium.mymahjong.entity.TilePosition
+import sodium.mymahjong.game.mahjong.riichi.model.MahjongTile
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup
 import sodium.mymahjong.network.ChannelType
 import sodium.mymahjong.network.CustomPayloadListener
 import sodium.mymahjong.network.sendPayloadToPlayer
@@ -25,17 +28,9 @@ object MahjongTileCodePayloadListener : CustomPayloadListener<MahjongTileCodePay
         val (id, code) = payload
         val world = context.client().world ?: return
 
-        kotlin.runCatching {
-            // ClientWorld 並沒有 getEntity(uuid) 的方法, 但是 ServerWorld 就有 (what??)
-            world.getEntityById(id) as MahjongTileEntity? ?: return
-        }.fold(
-            onSuccess = { it.code = code },
-            onFailure = {
-                // 因為包的處理不在主線程上, 所以有機會在 getEntityById 時,
-                // 物體已經消失然後造成 IndexOutOfBoundsException 錯誤, 直接把這個錯誤忽略
-                if (it !is IndexOutOfBoundsException) it.printStackTrace()
-            }
-        )
+        val entity = world.getEntityById(id) as? MahjongTileEntity ?: return
+        if (!entity.isSpawnedByGame || entity.inGameTilePosition == TilePosition.WALL) return
+        if (code in MahjongTile.entries.indices) entity.code = code
     }
 
     override fun onServerReceive(
@@ -44,18 +39,8 @@ object MahjongTileCodePayloadListener : CustomPayloadListener<MahjongTileCodePay
     ) {
         val (id, _) = payload
         val player = context.player()
-        val server = player.server
-
-        for (world in server.worlds) {
-            val entity = world.getEntityById(id) as? MahjongTileEntity ?: continue
-            val code = entity.getCodeForPlayer(player)
-
-            sendPayloadToPlayer(
-                player = player,
-                payload = MahjongTileCodePayload(id = id, code = code)
-            )
-
-            break
-        }
+        val entity = player.serverWorld.getEntityById(id) as? MahjongTileEntity ?: return
+        if (!entity.isSpawnedByGame || player !in PlayerLookup.tracking(entity)) return
+        sendPayloadToPlayer(player, MahjongTileCodePayload(id, entity.getCodeForPlayer(player)))
     }
 }

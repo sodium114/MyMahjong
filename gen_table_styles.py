@@ -127,7 +127,7 @@ def main():
         # ---- 2. 方块模型：换贴图 + 调 gui 旋转 ----
         # 注意：textures 里必须写完整路径 mymahjong:block/<name>。
         # 少了 block/ 的话 Minecraft 会去 textures/ 根目录找，导致精灵缺失（紫黑格）。
-        model = variant("table", key, tex)
+        model = variant("table", key, "white_concrete" if key == "quartz" else tex)
         with open(os.path.join(MODEL_DIR, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(model, f, ensure_ascii=False, indent=2)
             f.write("\n")

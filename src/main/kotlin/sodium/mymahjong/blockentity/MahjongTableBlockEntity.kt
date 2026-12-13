@@ -31,8 +31,7 @@ import net.minecraft.util.math.BlockPos
 import net.minecraft.util.math.Box
 import net.minecraft.util.math.Vec3d
 import net.minecraft.world.World
-import org.mahjong4j.tile.Tile
-import java.util.concurrent.ConcurrentHashMap
+import sodium.mymahjong.game.mahjong.VisibleTileCounts
 
 class MahjongTableBlockEntity(
     pos: BlockPos,
@@ -71,26 +70,23 @@ class MahjongTableBlockEntity(
     var dealer = "" //莊家的 stringUUID
     var points = arrayListOf(0, 0, 0, 0) //玩家的點數, 排列順序比照 seat
 
-    /**
-     * 剩餘的牌, index 為 [Tile.code], value 為剩下的張數,
-     * 這裡存的資料是只有面向客戶端的, 每個人看到剩下的張數都不一樣, 要經過計算才能確定
-     * */
-    val remainingTiles = ConcurrentHashMap<Int, Int>().apply {
-        Tile.entries.forEach { this[it.code] = 0 }
-    }
+    private val remaining = VisibleTileCounts()
+    private var countedAt = Long.MIN_VALUE
 
-    /**
-     * 從桌子中心取得牌桌大小內所有 牌的實體,
-     * 經過計算後修正 [remainingTiles]
-     * */
+    // Count only faces visible to this client. All hints share one snapshot per tick.
     @Environment(EnvType.CLIENT)
-    fun calculateRemainingTiles(code: Int) {
-        val tableCenter = with(this.pos) { Vec3d(x + 0.5, y + 1.0, z + 0.5) }
-        val tiles = world?.getEntitiesByClass(
-            MahjongTileEntity::class.java,
-            Box.of(tableCenter, 3.0, 2.0, 3.0)
-        ) { it.isSpawnedByGame && it.gameBlockPos == this.pos && it.mahjongTile.code == code } ?: return
-        remainingTiles[code] = 4 - tiles.size
+    fun remainingTileCount(code: Int): Int {
+        val level = world ?: return 0
+        if (countedAt != level.time) {
+            val center = Vec3d.ofCenter(pos).add(0.0, 0.5, 0.0)
+            val tiles = level.getEntitiesByClass(MahjongTileEntity::class.java, Box.of(center, 3.0, 2.0, 3.0)) {
+                it.isSpawnedByGame && it.gameBlockPos == pos
+            }
+            remaining.reset()
+            for (tile in tiles) remaining.observe(tile.mahjongTile)
+            countedAt = level.time
+        }
+        return remaining[code]
     }
 
     override fun markDirty() {

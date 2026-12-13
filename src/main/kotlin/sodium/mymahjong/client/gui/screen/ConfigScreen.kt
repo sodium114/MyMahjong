@@ -30,6 +30,9 @@ class ConfigScreen private constructor(private val parent: Screen?) :
     private val keys = listOf(MyMahjongClient.hudPositionEditorKey, MyMahjongClient.yakuOverviewKey)
     private val bindings = keys.map { KeyBindingHelper.getBoundKeyOf(it) }.toMutableList()
     private var listening = -1
+    private var mandarin = config.mandarinVoice
+    private var discard = config.discardVolume.coerceIn(0, 100)
+    private var calls = config.callVolume.coerceIn(0, 100)
     private var general = config.displayTableLabels
     private val hints = config.tileHints.copy()
     private val quick = config.quickActions.copy()
@@ -41,7 +44,7 @@ class ConfigScreen private constructor(private val parent: Screen?) :
     private val h get() = minOf(height - 12, 202)
     private val x get() = (width - w) / 2
     private val y get() = (height - h) / 2
-    private val step get() = (h - 78) / (if (tab == 2) 6 else 3)
+    private val step get() = (h - 78) / (when (tab) { 2 -> 6; 3 -> 4; else -> 3 })
     private val valueX get() = x + w - 152
     private fun row(i: Int) = y + 47 + step * i
     private fun tr(key: String) = Text.translatable("config.$MOD_ID.$key")
@@ -51,7 +54,7 @@ class ConfigScreen private constructor(private val parent: Screen?) :
     private val valid get() = validHints && quickColor.length == 8
     private val resetText = Text.translatable("$MOD_ID.gui.table.reset")
     private val inputBorders = mutableListOf<(DrawContext) -> Unit>()
-    private val tabs = listOf(Text.translatable("$MOD_ID.gui.table.general"), tr("tile_hints"), tr("quick_actions"))
+    private val tabs = listOf(Text.translatable("$MOD_ID.gui.table.general"), tr("tile_hints"), tr("quick_actions"), tr("voice"))
 
     private fun resetAt(top: Int, reset: () -> Unit): ButtonWidget =
         tableButton(resetText, valueX + 104, top, 38, step - 2) {
@@ -62,7 +65,7 @@ class ConfigScreen private constructor(private val parent: Screen?) :
     override fun init() {
         labels.clear()
         inputBorders.clear()
-        val tw = (w - 17) / 3
+        val tw = (w - 17) / tabs.size
         tabs.forEachIndexed { i, t ->
             tableButton(t, x + 10 + i * tw, y + 24, tw - 3, 18, tab == i) { tab = i; rebuild() }
         }
@@ -71,6 +74,23 @@ class ConfigScreen private constructor(private val parent: Screen?) :
         confirm = tableButton(Text.translatable("$MOD_ID.gui.button.confirm"), x + w - 83, footer, 73, 18, true) { save() }
         confirm.active = valid
         when (tab) {
+            3 -> {
+                labels += tr("voice.pack")
+                tableButton(tr(if (mandarin) "voice.mandarin" else "voice.original"), valueX, row(0), 100, step - 2) {
+                    mandarin = !mandarin
+                    rebuild()
+                }
+                resetAt(row(0)) { mandarin = false }.active = mandarin
+                volumeRow("voice.discard", discard) { discard = it }
+                volumeRow("voice.call", calls) { calls = it }
+                labels += tr("voice.preview")
+                tableButton(tr("voice.tile"), valueX, row(3), 69, step - 2) {
+                    sodium.mymahjong.client.VoicePlayer.sound("discard.m1", mandarin, discard)
+                }.active = discard > 0
+                tableButton(tr("voice.pon"), valueX + 73, row(3), 69, step - 2) {
+                    sodium.mymahjong.client.VoicePlayer.sound("pon", mandarin, calls)
+                }.active = calls > 0
+            }
             0 -> {
                 toggle("display_table_labels", general, defaults.displayTableLabels) { general = it }
                 keys.forEachIndexed { i, key ->
@@ -97,6 +117,22 @@ class ConfigScreen private constructor(private val parent: Screen?) :
                 toggle("quick_actions.auto_draw_and_discard", quick.autoDrawAndDiscard, defaults.quickActions.autoDrawAndDiscard, true) { quick.autoDrawAndDiscard = it }
             }
         }
+    }
+
+    private fun volumeRow(key: String, value: Int, set: (Int) -> Unit) {
+        val top = row(labels.size)
+        labels += tr(key)
+        fun change(delta: Int) {
+            set((value + delta).coerceIn(0, 100))
+            rebuild()
+        }
+        tableButton(Text.literal("-"), valueX, top, 23, step - 2) { change(-10) }.active = value > 0
+        tableButton(Text.literal("$value%"), valueX + 25, top, 50, step - 2) {
+            set(if (value == 0) 100 else 0)
+            rebuild()
+        }
+        tableButton(Text.literal("+"), valueX + 77, top, 23, step - 2) { change(10) }.active = value < 100
+        resetAt(top) { set(100) }.active = value != 100
     }
 
     private fun toggle(key: String, value: Boolean, default: Boolean, resets: Boolean = false, set: (Boolean) -> Unit) {
@@ -213,6 +249,9 @@ class ConfigScreen private constructor(private val parent: Screen?) :
     private fun save() {
         if (!valid) return
         val arrangeChanged = config.quickActions.autoArrange != quick.autoArrange
+        config.mandarinVoice = mandarin
+        config.discardVolume = discard
+        config.callVolume = calls
         config.displayTableLabels = general
         config.tileHints.displayHud = hints.displayHud
         config.tileHints.hudAttribute.scale = scale.toInt() / 100.0

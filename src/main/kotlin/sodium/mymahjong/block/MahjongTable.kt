@@ -160,61 +160,34 @@ class MahjongTable(settings: Settings) : BlockWithEntity(settings) {
         world: BlockView,
         pos: BlockPos,
         context: ShapeContext,
-    ): VoxelShape = when (state[PART] ?: MahjongTablePart.BOTTOM_CENTER) {
-        MahjongTablePart.BOTTOM_CENTER -> BOTTOM_CENTER_SHAPE
-        MahjongTablePart.BOTTOM_EAST -> BOTTOM_EAST_SHAPE
-        MahjongTablePart.BOTTOM_WEST -> BOTTOM_WEST_SHAPE
-        MahjongTablePart.BOTTOM_SOUTH -> BOTTOM_SOUTH_SHAPE
-        MahjongTablePart.BOTTOM_NORTH -> BOTTOM_NORTH_SHAPE
-        MahjongTablePart.BOTTOM_SOUTHEAST -> BOTTOM_SOUTHEAST_SHAPE
-        MahjongTablePart.BOTTOM_SOUTHWEST -> BOTTOM_SOUTHWEST_SHAPE
-        MahjongTablePart.BOTTOM_NORTHEAST -> BOTTOM_NORTHEAST_SHAPE
-        MahjongTablePart.BOTTOM_NORTHWEST -> BOTTOM_NORTHWEST_SHAPE
-        MahjongTablePart.TOP_CENTER -> TOP_CENTER_SHAPE
-        MahjongTablePart.TOP_EAST -> TOP_EAST_SHAPE
-        MahjongTablePart.TOP_WEST -> TOP_WEST_SHAPE
-        MahjongTablePart.TOP_SOUTH -> TOP_SOUTH_SHAPE
-        MahjongTablePart.TOP_NORTH -> TOP_NORTH_SHAPE
-        MahjongTablePart.TOP_SOUTHEAST -> TOP_SOUTHEAST_SHAPE
-        MahjongTablePart.TOP_SOUTHWEST -> TOP_SOUTHWEST_SHAPE
-        MahjongTablePart.TOP_NORTHEAST -> TOP_NORTHEAST_SHAPE
-        MahjongTablePart.TOP_NORTHWEST -> TOP_NORTHWEST_SHAPE
-    }
+    ): VoxelShape = tableShapes.getValue(state[PART])
 
     companion object {
         val PART: EnumProperty<MahjongTablePart> = EnumProperty.of("mahjong_table_part", MahjongTablePart::class.java)
 
-        private val BOTTOM_CENTER_SHAPE: VoxelShape
-
-        init { //計算出 BOTTOM_CENTER_SHAPE
-            val bottom: VoxelShape = boxBySize(1.0, 0.0, 1.0, 14.0, 2.0, 14.0)
-            val pillar: VoxelShape = boxBySize(4.0, 2.0, 4.0, 8.0, 12.0, 8.0)
-            val top: VoxelShape = boxBySize(-15.0, 14.0, -15.0, 46.0, 2.0, 46.0)
-            val border1: VoxelShape = boxBySize(-16, 14, -15, 1, 3, 47)
-            val border2: VoxelShape = boxBySize(-15, 14, 31, 47, 3, 1)
-            val border3: VoxelShape = boxBySize(31, 14, -16, 1, 3, 47)
-            val border4: VoxelShape = boxBySize(-16, 14, -16, 47, 3, 1)
-            BOTTOM_CENTER_SHAPE = VoxelShapes.union(bottom, pillar, top, border1, border2, border3, border4)
+        // Same horizontal strips as furniture_models.table, including the raised rim.
+        private val tableShapes by lazy {
+            val pieces = mutableListOf(boxBySize(-1, 0, -1, 18, 2, 18),
+                boxBySize(2, 2, 2, 12, 1, 12), boxBySize(4, 3, 4, 8, 8, 8),
+                boxBySize(2, 11, 2, 12, 1, 12), boxBySize(-1, 12, -1, 18, 1, 18))
+            fun strip(z: Int, length: Int, outer: Int, inner: Int) {
+                pieces += boxBySize(-16 + outer, 13, z, 48 - 2 * outer, if (inner == 0) 4 else 3, length)
+                if (inner > 0) {
+                    pieces += boxBySize(-16 + outer, 16, z, inner - outer, 1, length)
+                    pieces += boxBySize(32 - inner, 16, z, inner - outer, 1, length)
+                }
+            }
+            strip(-11, 38, 0, 1)
+            for ((i, pair) in listOf(4 to 0, 2 to 5, 1 to 3, 1 to 2, 0 to 2).withIndex()) {
+                strip(-16 + i, 1, pair.first, pair.second)
+                strip(31 - i, 1, pair.first, pair.second)
+            }
+            val shape = VoxelShapes.union(pieces.first(), *pieces.drop(1).toTypedArray())
+            MahjongTablePart.entries.associateWith {
+                val center = getCenterPosByPart(BlockPos.ORIGIN, it)
+                shape.offset(center.x.toDouble(), center.y.toDouble(), center.z.toDouble())
+            }
         }
-
-        //這裡的位置是指相對於 BOTTOM_CENTER_SHAPE 的
-        private val BOTTOM_EAST_SHAPE: VoxelShape = BOTTOM_CENTER_SHAPE.offset(-1.0, 0.0, 0.0)
-        private val BOTTOM_WEST_SHAPE: VoxelShape = BOTTOM_CENTER_SHAPE.offset(1.0, 0.0, 0.0)
-        private val BOTTOM_SOUTH_SHAPE: VoxelShape = BOTTOM_CENTER_SHAPE.offset(0.0, 0.0, -1.0)
-        private val BOTTOM_NORTH_SHAPE: VoxelShape = BOTTOM_CENTER_SHAPE.offset(0.0, 0.0, 1.0)
-        private val BOTTOM_SOUTHEAST_SHAPE: VoxelShape = BOTTOM_SOUTH_SHAPE.offset(-1.0, 0.0, 0.0)
-        private val BOTTOM_SOUTHWEST_SHAPE: VoxelShape = BOTTOM_SOUTH_SHAPE.offset(1.0, 0.0, 0.0)
-        private val BOTTOM_NORTHEAST_SHAPE: VoxelShape = BOTTOM_NORTH_SHAPE.offset(-1.0, 0.0, 0.0)
-        private val BOTTOM_NORTHWEST_SHAPE: VoxelShape = BOTTOM_NORTH_SHAPE.offset(1.0, 0.0, 0.0)
-        private val TOP_CENTER_SHAPE: VoxelShape = BOTTOM_CENTER_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_EAST_SHAPE: VoxelShape = BOTTOM_EAST_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_WEST_SHAPE: VoxelShape = BOTTOM_WEST_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_SOUTH_SHAPE: VoxelShape = BOTTOM_SOUTH_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_NORTH_SHAPE: VoxelShape = BOTTOM_NORTH_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_SOUTHEAST_SHAPE: VoxelShape = BOTTOM_SOUTHEAST_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_SOUTHWEST_SHAPE: VoxelShape = BOTTOM_SOUTHWEST_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_NORTHEAST_SHAPE: VoxelShape = BOTTOM_NORTHEAST_SHAPE.offset(0.0, -1.0, 0.0)
-        private val TOP_NORTHWEST_SHAPE: VoxelShape = BOTTOM_NORTHWEST_SHAPE.offset(0.0, -1.0, 0.0)
 
         /**
          * 取得以 [pos] 為中心, xz 平面周圍不含 [pos] 的 8 格方塊位置 + xz 平面往偏移 +y 的平面 9 個方塊的位置

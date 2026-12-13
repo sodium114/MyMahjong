@@ -128,6 +128,7 @@ object MyMahjongClient : ClientModInitializer {
         )
 
         // Packet
+        sodium.mymahjong.network.VoiceChannel.registerClient()
         MahjongTablePayloadListener.registerClient()
         MahjongGamePayloadListener.registerClient()
         MahjongTileCodePayloadListener.registerClient()

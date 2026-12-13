@@ -29,7 +29,8 @@ object BlockRegistry {
         SPRUCE("spruce"),
         DARK_OAK("dark_oak"),
         CHERRY("cherry"),
-        BIRCH("birch");
+        BIRCH("birch"),
+        LEGACY_MODERN("modern"); // 0.5.2 save compatibility only
 
         /** 桌子的登錄 ID 路徑，例如 mahjong_table_dark_oak */
         val tablePath: String get() = "mahjong_table_$id"
@@ -50,7 +51,7 @@ object BlockRegistry {
 
     /** 每種風格各持有一個凳子實例，與同款桌子配套 */
     val mahjongStools: Map<MaterialStyle, MahjongStool> =
-        MaterialStyle.entries.associateWith { createMahjongStool() }
+        MaterialStyle.entries.filterNot { it == MaterialStyle.LEGACY_MODERN }.associateWith { createMahjongStool() }
 
     private fun createMahjongTable(): MahjongTable = MahjongTable(
         AbstractBlock.Settings.copy(Blocks.OAK_WOOD)

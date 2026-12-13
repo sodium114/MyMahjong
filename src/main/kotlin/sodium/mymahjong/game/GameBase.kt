@@ -107,6 +107,10 @@ interface GameBase<T : GamePlayer> {
         volume: Float = 1f,
         pitch: Float = 1f
     ) {
+        if (soundEvent.id.namespace == sodium.mymahjong.MOD_ID) {
+            sodium.mymahjong.network.VoiceChannel.play(world, soundEvent, pos.x + 0.5, pos.y + 0.5, pos.z + 0.5)
+            return
+        }
         world.playSound(
             null,
             pos,

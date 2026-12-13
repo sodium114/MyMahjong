@@ -122,6 +122,7 @@ class SichuanMahjongGame(
     override fun leave(player: ServerPlayerEntity) = onServer {
         if (players.none { it.entity == player }) return@onServer
         if (status == GameStatus.PLAYING) end(sync = false)
+        debugPlayers.remove(player.uuidAsString)
         players.removeIf { it.entity == player }
         restoreHost()
     }
@@ -316,7 +317,7 @@ class SichuanMahjongGame(
             }
             player.sendMessage(Text.literal("已选 ${exchangeTiles.size}/3：" +
                 exchangeTiles.joinToString("、") { it.mahjongTile.toText().string }), true)
-            broadcastView()
+            broadcastView(onlySeat = index)
             if (exchangeTiles.size == 3) {
                 return submitAction(index, SichuanAwait.EXCHANGE,
                     exchangeTiles.joinToString(",") { MahjongTile.entries.indexOf(it.mahjongTile).toString() })
@@ -406,8 +407,9 @@ class SichuanMahjongGame(
     }
 
     /** 把視圖送給每個真人玩家 */
-    private fun broadcastView(settlement: SichuanSettlement? = null) {
+    private fun broadcastView(settlement: SichuanSettlement? = null, onlySeat: Int? = null) {
         seat.forEachIndexed { index, player ->
+            if (onlySeat != null && index != onlySeat) return@forEachIndexed
             if (player.isBot || player.offline) return@forEachIndexed
             val entity = player.entity as? ServerPlayerEntity ?: return@forEachIndexed
             sendPayloadToPlayer(
@@ -625,13 +627,13 @@ class SichuanMahjongGame(
             if (!drawNext) syncMahjongTable()
             // 出牌：真人等玩家點牌，機器人用策略；超時或非法一律策略代打，不會卡住
             selectedDiscard = null
+            if (!needsInput(current)) delay(500)
             val discardIndex = if (needsInput(current)) {
                 awaitAction(current, SichuanAwait.DISCARD, rule.discardSeconds.coerceIn(10, 60) * 1000L)
                     ?.toIntOrNull()
                     ?.takeIf { canDiscard(current, it) }
                     ?: SichuanAuto.decideDiscard(state.hands[current], board.publicTilesFor(current), rules)
             } else {
-                delay(500)
                 SichuanAuto.decideDiscard(state.hands[current], board.publicTilesFor(current), rules)
             }
             val entity = selectedDiscard ?: board.hands[current].firstOrNull {
@@ -871,6 +873,9 @@ class SichuanMahjongGame(
         pendingKind = SichuanAwait.NONE
         pendingData = null
         selectedDiscard = null
+        exchangeTiles.clear()
+        meldChoices = emptyMap()
+        choiceTiles = emptyMap()
         broadcastView()
         try {
             board.clear()
@@ -883,6 +888,7 @@ class SichuanMahjongGame(
                 (p.entity as? MahjongBotEntity)?.leaveTableSeat()
             }
             players.removeAll { it.offline }
+            debugPlayers.retainAll(players.map { it.uuid }.toSet())
             restoreHost()
             seat.clear()
             layout = null

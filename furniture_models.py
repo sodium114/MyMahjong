@@ -22,24 +22,6 @@ def box(material, x, y, z, x1, y1, z1, **overrides):
     return {"from": [x,y,z], "to": [x1,y1,z1], "faces": faces}
 
 
-def table():
-    parts = [box("wood", -15,14,-15,31,16,31, up="felt")]
-    # Stepped plinth and wide shoulder under the play surface.
-    for lo,hi,radius,material in [
-        (0,0.75,7,"trim"), (0.75,2.5,6.5,"wood"),
-        (2.5,3.5,5,"trim"), (3.5,11,4,"wood"),
-        (11,12,5,"trim"), (12,13,7,"wood"), (13,14,10,"trim")
-    ]:
-        parts.append(box(material,8-radius,lo,8-radius,8+radius,hi,8+radius))
-    for x in (-16,31):
-        parts.append(box("wood",x,14,-16,x+1,17,32))
-        parts.append(box("wood",-15,14,x,31,17,x+1))
-        outside = -15.25 if x < 0 else 30.25
-        parts.append(box("trim",outside,13,-14,outside+1,14,30))
-        parts.append(box("trim",-14,13,outside,30,14,outside+1))
-    return parts
-
-
 def chair():
     parts = []
     for x in (2,11):
@@ -73,7 +55,8 @@ def write_parent(kind, parts, display):
                     p["from"][k] <= part["from"][k] and p["to"][k] >= part["to"][k]
                     for k in range(3) if k != i) for p in parts):
                     part["faces"].pop(face, None)
-    parent = {"textures": {"trim":"minecraft:block/stripped_dark_oak_log",
+    trim = "gray_concrete" if kind == "table" else "stripped_dark_oak_log"
+    parent = {"textures": {"trim":"minecraft:block/" + trim,
                            "particle":"#wood"}, "elements":parts, "display":display}
     path = MODELS / ("mahjong_" + kind + "_base.json")
     path.write_text(json.dumps(parent, indent=2)+"\n", encoding="utf-8")
@@ -82,3 +65,30 @@ def write_parent(kind, parts, display):
 def variant(kind, style, material):
     return {"parent":"mymahjong:block/mahjong_" + kind + "_base",
             "textures":{"wood":"minecraft:block/" + material, "felt":"mymahjong:block/mahjong_table_" + style}}
+
+
+def table():
+    """Build a stepped radius on the outer shell and continuous UVs across the cloth."""
+    parts = []
+    for y, top, radius, material in [
+        (0,1,9,"trim"), (1,2,8,"wood"), (2,3,6,"trim"),
+        (3,11,4,"trim"), (11,12,6,"wood"), (12,13,9,"trim")
+    ]:
+        parts.append(box(material,8-radius,y,8-radius,8+radius,top,8+radius))
+    for z0,z1,inset,inner in [
+        (-16,-15,4,None), (-15,-14,2,5), (-14,-13,1,3),
+        (-13,-12,1,2), (-12,-11,0,2), (-11,27,0,1)
+    ]:
+        for a,b in [(z0,z1)] if z0 == -11 else [(z0,z1),(16-z1,16-z0)]:
+            left,right = -16+inset,32-inset
+            parts.append(box("trim",left,13,a,right,14,b))
+            if inner is None:
+                parts.append(box("wood",left,14,a,right,17,b))
+                continue
+            l,r = -16+inner,32-inner
+            parts.append(box("wood",left,14,a,l,17,b))
+            parts.append(box("wood",r,14,a,right,17,b))
+            cloth = box("trim",l,14,a,r,16,b,up="felt")
+            cloth["faces"]["up"]["uv"] = [(v+15)/8 for v in (l,a,r,b)]
+            parts.append(cloth)
+    return parts

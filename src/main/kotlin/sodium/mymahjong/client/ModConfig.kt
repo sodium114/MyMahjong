@@ -13,6 +13,9 @@ private const val DEFAULT_HUD_COLOR = 0xD923383A.toInt()
  * */
 @Config(name = MOD_ID)
 data class ModConfig(
+    var mandarinVoice: Boolean = false,
+    var discardVolume: Int = 100,
+    var callVolume: Int = 100,
     var displayTableLabels: Boolean = true,
     val tileHints: TileHints = TileHints(),
     val quickActions: QuickActions = QuickActions()

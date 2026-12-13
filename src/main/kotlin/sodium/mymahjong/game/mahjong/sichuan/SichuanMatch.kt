@@ -14,7 +14,10 @@ class SichuanMatch(val limit: Int) {
     fun settle(ids: List<String>, deltas: IntArray) {
         check(!settled)
         require(ids.size == 4 && ids.distinct().size == 4 && deltas.size == 4)
-        ids.forEachIndexed { i, id -> totals[id] = total(id) + deltas[i] }
+        require(totals.isEmpty() || totals.keys == ids.toSet())
+        require(deltas.sumOf { it.toLong() } == 0L)
+        val scores = ids.mapIndexed { i, id -> Math.addExact(total(id), deltas[i]) }
+        ids.forEachIndexed { i, id -> totals[id] = scores[i] }
         settled = true
     }
 

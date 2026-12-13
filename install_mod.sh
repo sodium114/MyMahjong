@@ -11,7 +11,7 @@
 # 此时旧 jar 完好无损，脚本明确报错而不是静默损坏。
 set -u
 
-SRC="C:/Users/34345/DeskBox/Files/MaJiang/build/libs/mymahjong-mc1.20.6-0.5.1.jar"
+SRC="C:/Users/34345/DeskBox/Files/MaJiang/build/libs/mymahjong-mc1.20.6-0.5.4.jar"
 MODS="D:/BakaXL/instances/mahjon/.minecraft/mods"
 TGT="$MODS/$(basename "$SRC")"
 TMP="$MODS/.install_tmp.jar"

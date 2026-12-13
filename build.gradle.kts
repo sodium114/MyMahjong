@@ -95,3 +95,18 @@ tasks {
         withSourcesJar()
     }
 }
+// Optional standalone voice pack. Replaces the original voice files without changing other sounds.
+val voicePack by tasks.registering(Zip::class) {
+    archiveFileName.set("MyMahjong-Mandarin-mc1.20.6.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+    from("voice-pack/pack.mcmeta")
+    from("src/main/resources/assets/mymahjong/sounds/mandarin") {
+        into("assets/mymahjong/sounds")
+        eachFile {
+            if (name.startsWith("discard.")) {
+                relativePath = RelativePath(true, "assets", "mymahjong", "sounds", "discard", name.removePrefix("discard."))
+            }
+        }
+    }
+}
+tasks.assemble { dependsOn(voicePack) }

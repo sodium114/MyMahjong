@@ -574,6 +574,32 @@ class SichuanRulesTest {
     }
 
     @Test
+    fun discardWindowClosesAfterDrawOrWin() {
+        val tile = SichuanTiles.index(SichuanSuit.WAN, 2)
+        val self = meldFixture()
+        assertTrue(self.discard(0, tile))
+        assertTrue(self.discardMelds(0, tile).isEmpty())
+        for (ron in listOf(false, true)) {
+            val game = meldFixture()
+            assertTrue(game.discard(3, tile))
+            assertTrue(game.discardMelds(0, tile).isNotEmpty())
+            if (ron) game.registerMultiWin(listOf(1 to 1), 3) else game.draw(0)
+            assertFalse(game.claimDiscard(0, tile, SichuanMeld.MeldType.PON))
+            assertEquals(108, game.tileTotalOnTable)
+        }
+    }
+
+    @Test
+    fun firstDrawAfterPongIsNotDiHu() {
+        val game = meldFixture()
+        val tile = SichuanTiles.index(SichuanSuit.WAN, 2)
+        assertTrue(game.discard(3, tile))
+        assertTrue(game.claimDiscard(0, tile, SichuanMeld.MeldType.PON))
+        game.draw(1)
+        assertFalse(game.isDiHu(1, SichuanRule()))
+    }
+
+    @Test
     fun `pong consumes the discard and can be promoted to a kan`() {
         val game = meldFixture()
         val tile = SichuanTiles.index(SichuanSuit.WAN, 2)
@@ -1006,15 +1032,23 @@ class SichuanRulesTest {
         game.draw(0)
         assertTrue(game.isTianHu(0, rule), "莊家第一張摸牌 → 天胡")
         assertFalse(game.isDiHu(0, rule), "莊家不算地胡")
+        assertTrue(game.discard(0, game.hands[0].counts.indexOfFirst { it > 0 }))
         game.draw(1)
         assertTrue(game.isDiHu(1, rule), "閒家第一巡自摸 → 地胡")
         assertFalse(game.isTianHu(1, rule), "閒家不算天胡")
 
-        // 打過牌之後，第一巡條件就不成立了
+        // 自己打過牌後不再算地胡，下一位閒家仍可在第一摸和牌
         val anyTile = (0 until SichuanTiles.KINDS).first { game.hands[1].counts[it] > 0 }
         game.discard(1, anyTile)
         assertFalse(game.isTianHu(0, rule), "有人打過牌 → 不再算天胡")
-        assertFalse(game.isDiHu(2, rule), "有人打過牌 → 不再算地胡")
+        assertFalse(game.isDiHu(1, rule))
+        assertFalse(game.isDiHu(2, rule))
+        game.draw(2)
+        assertTrue(game.isDiHu(2, rule))
+        assertFalse(game.isDiHu(2, SichuanRule(enableDiHu = false)))
+        game.registerWin(2, 1, null)
+        game.draw(3)
+        assertFalse(game.isDiHu(3, rule))
 
         // 關掉開關就不算
         val off = SichuanRule(enableTianHu = false, enableDiHu = false)

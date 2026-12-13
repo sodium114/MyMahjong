@@ -191,15 +191,15 @@ class SichuanBoard(val game: SichuanMahjongGame) {
             list += lastTile
         }
         val directionOffset = 1.0 + depth + h
-        val n = list.size
-        val startingPos = (n * w + (n - 1) * pad) / 2.0
+        val offsets = SichuanRow(w.toDouble(), pad, melds[seat].map { it.tiles.size })
+            .hand(list.size, lastTile != null)
         list.forEachIndexed { index, tile ->
-            val stackOffset = index * (w + pad) + if (tile == lastTile) pad * 15.0 else 0.0
+            val startingPos = -offsets[index]
             val pos = when (game.physicalSide(seat)) {
-                0 -> center.add(directionOffset, 0.0, startingPos - stackOffset)
-                3 -> center.add(-startingPos + stackOffset, 0.0, directionOffset)
-                2 -> center.add(-directionOffset, 0.0, -startingPos + stackOffset)
-                else -> center.add(startingPos - stackOffset, 0.0, -directionOffset)
+                0 -> center.add(directionOffset, 0.0, startingPos)
+                3 -> center.add(-startingPos, 0.0, directionOffset)
+                2 -> center.add(-directionOffset, 0.0, -startingPos)
+                else -> center.add(startingPos, 0.0, -directionOffset)
             }
             tile.refreshPositionAndAngles(pos.x, pos.y, pos.z, seatTileYaw(game.physicalSide(seat)), 0f)
             tile.ownerUUID = game.seat[seat].uuid
@@ -301,9 +301,10 @@ class SichuanBoard(val game: SichuanMahjongGame) {
 
     private fun layoutMelds(seat: Int) {
         val width = MahjongTileEntity.MAHJONG_TILE_WIDTH.toDouble()
+        val row = SichuanRow(width, MahjongTileEntity.MAHJONG_TILE_SMALL_PADDING, melds[seat].map { it.tiles.size })
         melds[seat].forEachIndexed { groupIndex, group ->
             group.tiles.forEachIndexed { index, tile ->
-                val along = 1.22 - (groupIndex * 4 + index) * width
+                val along = row.melds[groupIndex][index]
                 val outward = 1.20
                 val at = when (game.physicalSide(seat)) {
                     0 -> center.add(outward, 0.0, -along)

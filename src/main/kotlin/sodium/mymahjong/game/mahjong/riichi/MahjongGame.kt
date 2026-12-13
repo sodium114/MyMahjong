@@ -36,7 +36,6 @@ import net.minecraft.entity.Entity
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.network.ServerPlayerEntity
 import net.minecraft.server.world.ServerWorld
-import net.minecraft.sound.SoundCategory
 import net.minecraft.sound.SoundEvent
 import net.minecraft.text.HoverEvent
 import net.minecraft.text.Style
@@ -931,26 +930,12 @@ class MahjongGame(
      * 在玩家的座位上播放聲音,
      * (因為玩家有可能離開座位我才這樣寫,其實好像也沒必要(?))
      * */
-    private fun MahjongPlayerBase.playSoundAtSeat(
-        soundEvent: SoundEvent,
-        category: SoundCategory = SoundCategory.PLAYERS,
-        volume: Float = 1f,
-        pitch: Float = 1f,
-    ) {
+    private fun MahjongPlayerBase.playSoundAtSeat(soundEvent: SoundEvent) {
         val seatIndex = physicalSide(seat.indexOf(this))
         val x = pos.x + 0.5 + if (seatIndex == 0) 2 else if (seatIndex == 2) -2 else 0
         val y = pos.y.toDouble()
         val z = pos.z + 0.5 + if (seatIndex == 1) -2 else if (seatIndex == 3) 2 else 0
-        world.playSound(
-            null,
-            x,
-            y,
-            z,
-            soundEvent,
-            category,
-            volume,
-            pitch
-        )
+        sodium.mymahjong.network.VoiceChannel.play(world, soundEvent, x, y, z)
     }
 
     /**

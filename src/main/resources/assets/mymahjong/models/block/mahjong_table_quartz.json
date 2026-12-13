@@ -1,7 +1,7 @@
 {
   "parent": "mymahjong:block/mahjong_table_base",
   "textures": {
-    "wood": "minecraft:block/quartz_block_side",
+    "wood": "minecraft:block/white_concrete",
     "felt": "mymahjong:block/mahjong_table_quartz"
   }
 }

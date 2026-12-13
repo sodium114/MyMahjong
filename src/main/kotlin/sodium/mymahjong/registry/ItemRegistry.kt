@@ -71,7 +71,9 @@ object ItemRegistry {
                 entries.add(dice)
                 RiichiMahjongTile.entries.forEach { entries.add(withTileCode(it.code)) }
                 ScoringStick.entries.forEach { entries.add(withScoringStickCode(it.code)) }
-                mahjongTableItems.values.forEach { entries.add(it) }
+                mahjongTableItems.forEach { (style, item) ->
+                    if (style != BlockRegistry.MaterialStyle.LEGACY_MODERN) entries.add(item)
+                }
                 mahjongStoolItems.values.forEach { entries.add(it) }
             }.build()
         )

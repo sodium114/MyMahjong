@@ -41,6 +41,7 @@ object MyMahjong : ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register { handler, _ -> onPlayerDisconnect(handler.player) }
 
         // Packet
+        sodium.mymahjong.network.VoiceChannel.registerCommon()
         MahjongTablePayloadListener.registerCommon()
         MahjongGamePayloadListener.registerCommon()
         MahjongTileCodePayloadListener.registerCommon()

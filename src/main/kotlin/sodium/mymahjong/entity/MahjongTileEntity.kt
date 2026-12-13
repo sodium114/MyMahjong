@@ -91,10 +91,7 @@ class MahjongTileEntity(
         set(value) {
             if (isSpawnedByGame) {
                 if (!world.isClient) spawnedByGameServerSideCode = value
-                else {
-                    if (value != MahjongTile.UNKNOWN.code) mahjongTable?.calculateRemainingTiles(value)
-                    spawnedByGameClientSideCode = value
-                }
+                else spawnedByGameClientSideCode = value
             } else {
                 dataTracker.set(CODE, value)
             }
@@ -131,7 +128,7 @@ class MahjongTileEntity(
      * */
     var facing: TileFacing
         set(value) = dataTracker.set(FACING, Json.encodeToString(value))
-        get() = Json.decodeFromString(dataTracker[FACING])
+        get() = facings.getValue(dataTracker[FACING])
 
     /**
      * 這張牌所在的麻將遊戲是否允許旁觀
@@ -145,7 +142,7 @@ class MahjongTileEntity(
      * */
     var inGameTilePosition: TilePosition
         set(value) = dataTracker.set(GAME_TILE_POSITION, Json.encodeToString(value))
-        get() = Json.decodeFromString(dataTracker[GAME_TILE_POSITION])
+        get() = positions.getValue(dataTracker[GAME_TILE_POSITION])
 
     /**
      * 取得對應 [code] 的 [MahjongTile]
@@ -212,11 +209,23 @@ class MahjongTileEntity(
         if (data == FLIGHT_ORIGIN && world.isClient && age > 0) flightStartedAt = System.nanoTime()
         if (FACING == data) boundingBox = calculateBoundingBox()
 
-        // 以下在所有 tracked 的資料改變的時候都會執行, 以便盡可能拿到最新與正確的 tile code
-        if (!world.isClient || !isSpawnedByGame || data == RIVER_MARK || data == FLIGHT_ORIGIN) return // 只限定在客戶端且必須是遊戲產生的牌
-        sendPayloadToServer(
-            payload = MahjongTileCodePayload(id = id)
-        )
+        if (world.isClient && (data == OWNER_UUID || data == GAME_PLAYERS ||
+                data == GAME_TILE_POSITION || data == GAME_CAN_SPECTATE)) {
+            spawnedByGameClientSideCode = MahjongTile.UNKNOWN.code
+            needsCode = true
+        }
+    }
+
+    // Multiple visibility fields can arrive together. Request once after the full update.
+    private var needsCode = true
+
+    override fun tick() {
+        super.tick()
+        if (!world.isClient || !needsCode || !isSpawnedByGame) return
+        needsCode = false
+        if (inGameTilePosition != TilePosition.WALL) {
+            sendPayloadToServer(payload = MahjongTileCodePayload(id = id))
+        }
     }
 
     //實體碰撞
@@ -299,6 +308,8 @@ class MahjongTileEntity(
     }
 
     companion object {
+        private val facings = TileFacing.entries.associateBy { Json.encodeToString(it) }
+        private val positions = TilePosition.entries.associateBy { Json.encodeToString(it) }
         //麻將牌的寬高深和比例
         const val MAHJONG_TILE_SCALE = 0.15f
         const val MAHJONG_TILE_WIDTH = 1f / 16 * 12 * MAHJONG_TILE_SCALE

@@ -7,6 +7,23 @@ import sodium.mymahjong.game.TableSide
 import sodium.mymahjong.network.sichuan_game.*
 
 class SichuanMatchTest {
+    @Test fun invalidRoundCannotChangeTotals() {
+        val match = SichuanMatch(8)
+        val ids = listOf("a", "b", "c", "d")
+        val points = intArrayOf(3, -1, -1, -1)
+        match.settle(ids, points)
+        assertTrue(match.advance())
+        assertThrows(IllegalArgumentException::class.java) {
+            match.settle(ids, intArrayOf(3, 0, -1, -1))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            match.settle(ids.drop(1) + "e", points)
+        }
+        assertEquals(3, match.total("a"))
+        match.settle(ids.reversed(), points)
+        assertEquals(2, match.total("a"))
+    }
+
     @Test fun `two dealer cycles keep physical seats and count scores once`() {
         val plan = TableSeats(TableSide.WEST, listOf(0, 2, 3, 1))
         val match = SichuanMatch(8)

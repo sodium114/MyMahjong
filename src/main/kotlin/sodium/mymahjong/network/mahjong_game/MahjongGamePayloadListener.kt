@@ -47,7 +47,7 @@ object MahjongGamePayloadListener : CustomPayloadListener<MahjongGamePayload> {
 
         when (behavior) {
             MahjongGameBehavior.MACHI -> {
-                WTileHints.machiOfTarget = Json.decodeFromString(extraData)
+                WTileHints.receiveMachi(hands.singleOrNull(), Json.decodeFromString(extraData))
             }
 
             MahjongGameBehavior.COUNTDOWN_TIME -> {
@@ -138,7 +138,8 @@ object MahjongGamePayloadListener : CustomPayloadListener<MahjongGamePayload> {
 
         when (behavior) {
             MahjongGameBehavior.MACHI -> {
-                val tile = Json.decodeFromString<MahjongTile>(extraData)
+                val tile = runCatching { Json.decodeFromString<MahjongTile>(extraData) }.getOrNull() ?: return
+                if (mjPlayer.hands.none { it.mahjongTile == tile }) return
                 val machiAndHanOrigin = with(game) { mjPlayer.getMachiAndHan(tile) }
                 val machiAndHan = machiAndHanOrigin.keys
                     .map { MahjongTile.entries[it.mahjong4jTile.code] } //過濾赤寶牌的情況
@@ -155,6 +156,7 @@ object MahjongGamePayloadListener : CustomPayloadListener<MahjongGamePayload> {
                     player = player,
                     payload = MahjongGamePayload(
                         behavior = MahjongGameBehavior.MACHI,
+                        hands = listOf(tile),
                         extraData = Json.encodeToString(machiAndHan)
                     )
                 )
